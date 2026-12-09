@@ -1,8 +1,10 @@
 package com.nexora.companion
 
 import android.content.Context
+import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.ToneGenerator
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
@@ -18,19 +20,28 @@ object NexoraVoiceAnnouncer {
     private val mainHandler = Handler(Looper.getMainLooper())
 
     fun init(ctx: Context) {
+        if (tts != null && ready) return
         if (tts != null) return
         tts = TextToSpeech(ctx.applicationContext) { status ->
             if (status == TextToSpeech.SUCCESS) {
                 tts?.language = Locale.US
-                tts?.setSpeechRate(1.02f)
+                tts?.setSpeechRate(1.0f)
+                tts?.setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_ALARM)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                        .build()
+                )
                 ready = true
+            } else {
+                tts = null
+                ready = false
             }
         }
     }
 
     private fun isQuietSleepHours(eat: ZonedDateTime): Boolean {
         val m = eat.hour * 60 + eat.minute
-        // Quiet between 10:30 PM EAT (4:30 PM LC) and 5:30 AM EAT (11:30 AM LC)
         return m >= 22 * 60 + 30 || m < 5 * 60 + 30
     }
 
@@ -41,17 +52,20 @@ object NexoraVoiceAnnouncer {
         mainHandler.post {
             try {
                 val tone = if (urgent) ToneGenerator.TONE_PROP_BEEP2 else ToneGenerator.TONE_PROP_ACK
-                ToneGenerator(AudioManager.STREAM_NOTIFICATION, 95).startTone(tone, 300)
+                ToneGenerator(AudioManager.STREAM_ALARM, 95).startTone(tone, 320)
             } catch (_: Exception) {}
             mainHandler.postDelayed({
                 if (ready) {
-                    tts?.speak(message, TextToSpeech.QUEUE_ADD, null, "nexora_1_${System.currentTimeMillis()}")
+                    val params = Bundle().apply {
+                        putInt(TextToSpeech.Engine.KEY_PARAM_STREAM, AudioManager.STREAM_ALARM)
+                    }
+                    tts?.speak(message, TextToSpeech.QUEUE_ADD, params, "nexora_1_${System.currentTimeMillis()}")
                     if (repeatTwice) {
-                        tts?.playSilentUtterance(1200L, TextToSpeech.QUEUE_ADD, "nexora_pause_${System.currentTimeMillis()}")
-                        tts?.speak("Again: $message", TextToSpeech.QUEUE_ADD, null, "nexora_2_${System.currentTimeMillis()}")
+                        tts?.playSilentUtterance(1100L, TextToSpeech.QUEUE_ADD, "nexora_pause_${System.currentTimeMillis()}")
+                        tts?.speak("Again: $message", TextToSpeech.QUEUE_ADD, params, "nexora_2_${System.currentTimeMillis()}")
                     }
                 }
-            }, 350L)
+            }, 380L)
         }
     }
 

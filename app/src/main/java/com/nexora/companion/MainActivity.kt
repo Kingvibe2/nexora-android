@@ -174,6 +174,16 @@ class MainActivity : AppCompatActivity() {
             }
         }
         card.addView(btnNow)
+        addSpace(card, 8)
+        val btnVoice = Button(this).apply {
+            text = "TEST VOICE & CHIME ALERT"
+            setTextColor(mainText)
+            background = GradientDrawable().apply { setColor(0xFF1F2937.toInt()); cornerRadius = dp(10).toFloat() }
+            setOnClickListener {
+                NexoraVoiceAnnouncer.speak(this@MainActivity, "Nexora voice alert is working clearly.", urgent = true, repeatTwice = true)
+            }
+        }
+        card.addView(btnVoice)
     }
 
     private fun showSyncDialog() {
