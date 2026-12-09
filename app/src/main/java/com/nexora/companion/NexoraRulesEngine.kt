@@ -187,6 +187,15 @@ object NexoraRulesEngine {
         if (ALWAYS_SAFE_SYSTEM.contains(packageName)) return BlockDecision(false, "", "")
         if (isEmergencyOverrideActive(context)) return BlockDecision(false, "", "")
         val eat = nowEat()
+        val isTamperPkg = packageName == "com.android.settings" || packageName.contains("packageinstaller")
+        if (isTamperPkg) {
+            val lec = getActiveLectureName(eat)
+            val std = getActiveStudyBlockName(eat)
+            val noTime = getRemainingAllowanceSeconds(context) <= 0L
+            if (lec != null || std != null || noTime) {
+                return BlockDecision(true, "ANTI-TAMPER PROTECTION", "Settings & Uninstaller are locked during active restrictions or 0m allowance.")
+            }
+        }
         if (isOvernightStrictLock(eat)) {
             return if (OVERNIGHT_ALLOWED_EXACT.contains(packageName)) BlockDecision(false, "", "")
             else BlockDecision(true, "OVERNIGHT STRRCT LOCK (4:00 PM – 11:45 AM LC)", "Only ordinary calls, emergency calls, Gmail, and Outlook are permitted right now.")
