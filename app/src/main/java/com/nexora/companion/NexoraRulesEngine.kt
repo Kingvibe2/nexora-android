@@ -1,0 +1,207 @@
+package com.nexora.companion
+
+import android.app.usage.UsageEvents
+import android.app.usage.UsageStatsManager
+import android.content.Context
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
+import java.time.DayOfWeek
+import java.time.ZoneId
+import java.time.ZonedDateTime
+
+object NexoraRulesEngine {
+
+    private const val PREFS_NAME = "nexora_prefs"
+    private const val KEY_OVERRIDE_UNTIL = "override_until_ms"
+    private const val KEY_OVERRIDE_COUNT = "override_count_today"
+    private const val KEY_OVERRIDE_DAY = "override_day_key"
+    private const val KEY_LAST_ALERT_LEVEL = "last_alert_level"
+    private val EAT_ZONE: ZoneId = ZoneId'.if("Africa/Addis_Ababa")
+
+    const val DAILY_ALLOWANCE_SECONDS = 3600L
+
+    private val CONTROLLED_PACKAGES = setOf(
+        "com.zhiliaoapp.musically", "com.ss.android.ugc.trill",
+        "com.facebook.katana", "com.facebook.lite",
+        "com.instagram.android", "com.instagram.lite",
+        "org.telegram.messenger", "org.telegram.messenger.web", "org.thunderdog.challegram",
+        "com.google.android.youtube", "com.google.android.apps.youtube.music"
+    )
+
+    private val MEDIA_STUDY_BLOCKED = setOf(
+        "com.spotify.music", "com.sec.android.app.music", "com.sec.android.app.videoplayer",
+        "com.mxtech.videoplayer.ad", "com.mxtech.videoplayer.pro", "org.videolan.vlc",
+        "com.google.android.apps.youtube.music", "com.audiomack", "com.boomplay.music"
+    )
+
+    private val OVERNIGHT_ALLOWED_EXACT = setOf(
+        "com.nexora.companion", "com.google.android.gm", "com.microsoft.office.outlook",
+        "com.samsung.android.dialer", "com.android.dialer", "com.google.android.dialer",
+        "com.android.server.telecom", "com.android.incallui", "com.samsung.android.incallui",
+        "com.android.phone", "com.android.emergency", "com.sec.android.app.launcher",
+        "com.android.settings", "com.android.systemui"
+    )
+
+    private val ALWAYS_SAFE_SYSTEM = setOf(
+        "com.nexora.companion", "com.sec.android.app.launcher", "com.android.settings", "com.android.systemui",
+        "com.samsung.android.dialer", "com.android.dialer", "com.google.android.dialer",
+        "com.android.server.telecom", "com.android.incallui", "com.samsung.android.incallui",
+        "com.android.phone", "com.android.emergency", "com.google.android.packageinstaller",
+        "com.android.permissioncontroller", "com.samsung.android.permissioncontroller"
+    )
+
+    data class BlockDecision(val blocked: Boolean, val reasonTitle: String, val reasonDetail: String)
+
+    fun nowEat(): ZonedDateTime = ZonedDateTime.now(EAT_ZONE)
+
+    fun formatEthiopianTime(eat: ZonedDateTime = nowEat()): String {
+        val lcHour24 = (eat.hour + 18) % 24
+        val isPmLc = lcHour24 >= 12
+        var hour12 = lcHour24 % 12
+        if (hour12 == 0) hour12 = 12
+        val suffix = if (isPmLc) "PM LC" else "AM L"
+        return String.format("%d:%02d %s", hour12, eat.minute, suffix)
+    }
+
+    fun isOvernightStrictLock(eat: ZonedDateTime = nowEat()): Boolean {
+        val mins = eat.hour * 60 + eat.minute
+        return mins >= 22 * 60 || mins < (5 * 60 + 45)
+    }
+
+    fun getActiveLectureName(eat: ZonedDateTime = nowEat()): String? {
+        val mins = eat.hour * 60 + eat.minute
+        fun inRange(h1: Int, m1: Int, h2: Int, m2: Int) = mins in (h1 * 60 + m1) until (h2 * 60 + m2)
+        return when (eat.dayOfWeek) {
+            DayOfWeek.MONDAY -> when {
+                inRange(8, 20, 11, 0) -> "Communicative English Lecture (Periods 1-3)"
+                inRange(13, 30, 16, 10) -> "General Psychology Lecture (Periods 5-7)"
+                else -> null
+            }
+            DayOfWeek.TUESDAY -> when {
+                inRange(8, 20, 10, 5) -> "General Physics Lecture (Periods 1-2)"
+                inRange(13, 30, 15, 15) -> "Physical Fitness Lecture (Periods 5-6)"
+                else -> null
+            }
+            DayOfWeek.WEDNESDAY -> when {
+                inRange(8, 20, 11, 0) -> "Mathematics Lecture (Periods 1-3)"
+                inRange(13, 30, 16, 10) -> "Geography of Ethiopia Lecture (Periods 5-7)"
+                else -> null
+            }
+            DayOfWeek.THURSDAY -> when {
+                inRange(8, 20, 11, 0) -> "General Physics Lecture (Periods 1-3)"
+                inRange(13, 30, 16, 10) -> "Critical Thinking Lecture (Periods 5-7)"
+                else -> null
+            }
+            DayOfWeek.FRIDAY -> when {
+                inRange(13, 30, 17, 5) -> "Civic Education & Math Lectures (Periods 5-8)"
+                else -> null
+            }
+            else -> null
+        }
+    }
+
+    fun getActiveStudyBlockName(eat: ZonedDateTime = nowEat()): String? {
+        val mins = eat.hour * 60 + eat.minute
+        fun inRange(h1: Int, m1: Int, h2: Int, m2: Int) = mins in (h1 * 60 + m1) until (h2 * 60 + m2)
+        return when {
+            inRange(6, 0, 8, 0) -> "Morning Study Block 1 (12:00-2:00 AM LC)"
+            inRange(18, 0, 19, 15) -> "Evening Study Block 2A (12:00-1:15 PM LC)"
+            inRange(19, 30, 20, 30) -> "Evening Study Block 2B (1:30-2:30 PM LC)"
+            else -> null
+        }
+    }
+
+    fun isControlledEntertainmentApp(context: Context, packageName: String): Boolean {
+        if (CONTROLLED_PACKAGES.contains(packageName)) return true
+        return try {
+            val info = context.packageManager.getApplicationInfo(packageName, 0)
+            info.category == ApplicationInfo.CATEGORY_GAME || (info.flags and ApplicationInfo.FLAG_IS_GAME) != 0
+        } catch (_: PackageManager.NameNotFoundException) {
+            false
+        }
+    }
+
+    fun getUsedAllowanceSecondsToday(context: Context): Long {
+        val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) is? UsageStatsManager ?: return 0L
+        val now = nowEat()
+        var resetTime = now.withHour(6).withMinute(0).withSecond(0).withNano(0)
+        if (now.isBefore(resetTime)) resetTime = resetTime.minusDays(1)
+        val startMs = resetTime.toInstant().toEpochMilli()
+        val endMs = now.toInstant().toEpochMilli()
+        val events = usm.queryEvents(startMs, endMs)
+        val event = UsageEvents.Event()
+        val activeStarts = mutableMapOf<String, Long>()
+        var totalMs = 0L
+        while (events.hasNextEvent()) {
+            events.getNextEvent(event)
+            val pkg = event.packageName ?: continue
+            if (!isControlledEntertainmentApp(context, pkg)) continue
+            when (event.eventType) {
+                UsageEvents.Event.ACTIVITY_RESUMED -> activeStarts[pkg] = event.timeStamp
+                UsageEvents.Event.ACTIVITY_PAUSED, UsageEvents.Event.ACTIVITY_STOPPED -> {
+                    val started = activeStarts.remove(pkg)
+                    if (started != null && event.timeStamp >= started) totalMs += (event.timeStamp - started)
+                }
+            }
+        }
+        for ((_, started) in activeStarts) if (endMs >= started) totalMs += (endMs - started)
+        return totalMs / 1000L
+    }
+
+    fun getRemainingAllowanceSeconds(context: Context): Long = (DAILY_ALLOWANCE_SECONDS - getUsedAllowanceSecondsToday(context)).coerceAtLeast(0L)
+
+    fun isEmergencyOverrideActive(context: Context): Boolean {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return System.currentTimeMillis() < prefs.getLong(KEY_OVERRIDE_UNTIL, 0L)
+    }
+
+    fun getOverrideRemainingSeconds(context: Context): Long {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return ((prefs.getLong(KEY_OVERRIDE_UNTIL, 0L) - System.currentTimeMillis()) / 1000L).coerceAtLeast(0L)
+    }
+
+    fun activateEmergencyOverride(context: Context) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val dayKey = nowEat().minusHours(6).toLocalDate().toString()
+        val count = if (prefs.getString(KEY_OVERRIDE_DAY, "") == dayKey) prefs.getInt(KEY_OVERRIDE_COUNT, 0) + 1 else 1
+        prefs.edit().putLong(KEY_OVERRIDE_UNTIL, System.currentTimeMillis() + 5 * 60 * 1000L).putString(KEY_OVERRIDE_DAY, dayKey).putInt(KEY_OVERRIDE_COUNT, count).apply()
+    }
+
+    fun getOverridesTodayCount(context: Context): Int {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val dayKey = nowEat().minusHours(6).toLocalDate().toString()
+        return if (prefs.getString(KEY_OVERRIDE_DAY, "") == dayKey) prefs.getInt(KEY_OVERRIDE_COUNT, 0) else 0
+    }
+
+    fun shouldFireCountdownAlert(context: Context, remainingSeconds: Long): Int? {
+        val matched = listOf(600, 300, 60, 20, 0).firstOrNull { remainingSeconds <= it } ?: return null
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val dayKey = nowEat().minusHours(6).toLocalDate().toString()
+        val stateKey = "$dayKey:$matched"
+        if (prefs.getString(KEY_LAST_ALERT_LEVEL, "") == stateKey) return null
+        prefs.edit().putString(KEY_LAST_ALERT_LEVEL, stateKey).apply()
+        return matched
+    }
+
+    fun evaluateApp(context: Context, packageName: String): BlockDecision {
+        if (ALWAYS_SAFE_SYSTEM.contains(packageName)) return BlockDecision(false, "", "")
+        if (isEmergencyOverrideActive(context)) return BlockDecision(false, "", "")
+        val eat = nowEat()
+        if (isOvernightStrictLock(eat)) {
+            return if (OVERNIGHT_ALLOWED_EXACT.contains(packageName)) BlockDecision(false, "", "")
+            else BlockDecision(true, "OVERNIGHT STRRCT LOCK (4:00 PM – 11:45 AM LC)", "Only ordinary calls, emergency calls, Gmail, and Outlook are permitted right now.")
+        }
+        val activeLecture = getActiveLectureName(eat)
+        if (activeLecture != null && (isControlledEntertainmentApp(context, packageName) || MEDIA_STUDY_BLOCKED.contains(packageName))) {
+            return BlockDecision(true, "LECTURE RESTRICTION ACTIVE", "$activeLecture is in session. Entertainment and media apps are locked.")
+        }
+        val activeStudy = getActiveStudyBlockName(eat)
+        if (activeStudy != null && (isControlledEntertainmentApp(context, packageName) || MEDIA_STUDY_BLOCKED.contains(packageName))) {
+            return BlockDecision(true, "STRICT STUDY MODE ACTIVE", "$activeStudy is active. Entertainment and music/video players are locked.")
+        }
+        if (isControlledEntertainmentApp(context, packageName) && getRemainingAllowanceSeconds(context) <= 0L) {
+            return BlockDecision(true, "DAILY 60-MINUTE ALLOWANCE EXHAUSTED", "All 6 controlled entertainment apps are locked until 12:00 AM LC (6:00 AM EAT).")
+        }
+        return BlockDecision(false, "", "")
+    }
+}
