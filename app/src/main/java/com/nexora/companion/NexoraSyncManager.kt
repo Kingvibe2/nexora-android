@@ -50,19 +50,18 @@ object NexoraSyncManager {
                 val appCtx = ctx.applicationContext
                 val eat = NexoraRulesEngine.nowEat()
                 val rem = NexoraRulesEngine.getRemainingAllowanceSeconds(appCtx)
-                val used = NexoraRulesEngine.getUsedAllowanceSeconds(appCtx)
+                val used = (3600L - rem).coerceAtLeast(0L)
                 val overrides = NexoraRulesEngine.getOverridesTodayCount(appCtx)
                 val state = when {
-                    NexoraRulesEngine.isOvernightLock(eat) -> "Overnight Lock"
                     NexoraRulesEngine.getActiveLectureName(eat) != null -> "Lecture: ${NexoraRulesEngine.getActiveLectureName(eat)}"
                     NexoraRulesEngine.getActiveStudyBlockName(eat) != null -> "Study: ${NexoraRulesEngine.getActiveStudyBlockName(eat)}"
                     else -> "Daytime Window"
                 }
                 val payload = JSONObject().apply {
-                    put("remaining_sec", rem)
-                    put("used_sec", used)
+                    put("remaining_sec", rem.toInt())
+                    put("used_sec", used.toInt())
                     put("state", state)
-                    put("overrides_today", overrides)
+                    put("overrides_today", overrides.toInt())
                     if (!tamperAlert.isNullOrBlank()) put("tamper_alert", tamperAlert)
                 }
                 val conn = (URL("$baseUrl/api/companion/sync").openConnection() as HttpURLConnection).apply {
