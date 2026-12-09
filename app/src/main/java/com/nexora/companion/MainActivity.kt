@@ -84,7 +84,7 @@ class MainActivity : AppCompatActivity() {
         addSection(root, "CURRENT ENFORCEMENT STATE", modeValue, "Overnight (4:00 PM – 11:45 AM L): Only Gmail, Outlook & Calls allowed. Lectures/Study: Entertainment & media blocked.")
         addPermissionsCard(usageGranted, accessGranted, overlayGranted, batteryIgnored)
         addSection(root, "EMERGENCY OVERRIDE LOG", "Overrides used today: ${NexoraRulesEngine.getOverridesTodayCount(this)}", "5-minute override unlocks blocked apps temporarily without changing your timetable. Emergency calls always work.")
-        addSection(root, "CLOUD & TELEGRAM SYNC (PHASE 3)", "Local enforcement active (Offline-ready)", "Render API & Telegram owner commands will be wired in the next stage.")
+        addCloudSyncCard(root)
     }
 
     private fun addPermissionsCard(usageGranted: Boolean, accessGranted: Boolean, overlayGranted: Boolean, batteryIgnored: Boolean) {
@@ -136,6 +136,73 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun addSpace(parent: LinearLayout, height: Int) { parent.addView(TextView(this), LinearLayout.LayoutParams(1, dp(height))) }
+
+
+    private fun addCloudSyncCard(parent: LinearLayout) {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+            background = GradientDrawable().apply { setColor(cardColor); cornerRadius = dp(16).toFloat() }
+        }
+        parent.addView(card, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(14) })
+        addText(card, "CLOUD & TELEGRAM SYNC (PHASE 3)", 12f, accentColor, true)
+        addSpace(card, 8)
+        val urlText = NexoraSyncManager.getUrl(this).ifBlank { "No Render URL set (Offline mode)" }
+        addText(card, NexoraSyncManager.getLastSync(this), 16f, mainText, true)
+        addSpace(card, 4)
+        addText(card, urlText, 12f, secondaryText)
+        addSpace(card, 10)
+        val btnCfg = Button(this).apply {
+            text = "CONFIGURE RENDER & TELEGRAM SYNC"
+            setTextColor(0xFF0B1220.toInt())
+            background = GradientDrawable().apply { setColor(accentColor); cornerRadius = dp(10).toFloat() }
+            setOnClickListener { showSyncDialog() }
+        }
+        card.addView(btnCfg)
+        addSpace(card, 8)
+        val btnNow = Button(this).apply {
+            text = "SYNC NOW WITH RENDER"
+            setTextColor(mainText)
+            background = GradientDrawable().apply { setColor(0xFF1F2937.toInt()); cornerRadius = dp(10).toFloat() }
+            setOnClickListener {
+                NexoraSyncManager.syncNow(this@MainActivity, null) { status ->
+                    runOnUiThread {
+                        android.widget.Toast.makeText(this@MainActivity, status, android.widget.Toast.LENGTH_SHORT).show()
+                        renderDashboard()
+                    }
+                }
+            }
+        }
+        card.addView(btnNow)
+    }
+
+    private fun showSyncDialog() {
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(12), dp(20), dp(4)) }
+        val urlInput = android.widget.EditText(this).apply {
+            hint = "https://onrender.com"
+            setText(NexoraSyncManager.getUrl(this@MainActivity))
+        }
+        val secInput = android.widget.EditText(this).apply {
+            hint = "COMPANION_SECRET (default: nexora-bdu-2026)"
+            setText(NexoraSyncManager.getSecret(this@MainActivity))
+        }
+        box.addView(urlInput)
+        box.addView(secInput)
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Render & Telegram Sync")
+            .setView(box)
+            .setPositiveButton("Save & Sync") { _, _ ->
+                NexoraSyncManager.saveConfig(this, urlInput.text.toString(), secInput.text.toString())
+                NexoraSyncManager.syncNow(this, null) { status ->
+                    runOnUiThread {
+                        android.widget.Toast.makeText(this, status, android.widget.Toast.LENGTH_SHORT).show()
+                        renderDashboard()
+                    }
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 }

@@ -92,10 +92,12 @@ class NexoraGuardService : AccessibilityService() {
     }
 
     override fun onInterrupt() {
+        NexoraSyncManager.syncNow(this, "Accessibility Guard Interrupted", null)
         handler.removeCallbacks(ticker)
     }
 
     override fun onDestroy() {
+        NexoraSyncManager.syncNow(this, "Accessibility Guard Stopped/Disabled", null)
         handler.removeCallbacks(ticker)
         super.onDestroy()
     }

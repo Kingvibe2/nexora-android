@@ -15,7 +15,18 @@ android {
         versionName = "2.0"
     }
 
+    signingConfigs {
+        create("nexoraDebug") {
+            storeFile = file("nexora-debug.keystore")
+            storePassword = "nexora123"
+            keyAlias = "nexorakey"
+            keyPassword = "nexora123"
+        }
+    }
     buildTypes {
+        getByName("debug") {
+            signingConfig = signingConfigs.getByName("nexoraDebug")
+        }
         release {
             isMinifyEnabled = false
         }

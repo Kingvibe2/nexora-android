@@ -1,0 +1,104 @@
+package com.nexora.companion
+
+import android.content.Context
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+object NexoraSyncManager {
+    private const val PREFS = "nexora_sync_prefs"
+    private const val KEY_URL = "render_url"
+    private const val KEY_SECRET = "companion_secret"
+    private const val KEY_LAST_SYNC = "last_sync"
+    private const val KEY_LAST_TS = "last_ts"
+
+    fun getUrl(ctx: Context): String =
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_URL, "") ?: ""
+
+    fun getSecret(ctx: Context): String =
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_SECRET, "nexora-bdu-2026") ?: "nexora-bdu-2026"
+
+    fun getLastSync(ctx: Context): String =
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_LAST_SYNC, "Not configured") ?: "Not configured"
+
+    fun saveConfig(ctx: Context, url: String, secret: String) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString(KEY_URL, url.trim().trimEnd('/'))
+            .putString(KEY_SECRET, secret.trim())
+            .apply()
+    }
+
+    fun maybeSync(ctx: Context) {
+        val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val lastTs = prefs.getLong(KEY_LAST_TS, 0L)
+        if (System.currentTimeMillis() - lastTs >= 10 * 60 * 1000L) {
+            syncNow(ctx, null, null)
+        }
+    }
+
+    fun syncNow(ctx: Context, tamperAlert: String?, onDone: ((String) -> Unit)?) {
+        val baseUrl = getUrl(ctx)
+        if (baseUrl.isBlank()) {
+            onDone?.invoke("Set Render URL first")
+            return
+        }
+        Thread {
+            try {
+                val appCtx = ctx.applicationContext
+                val eat = NexoraRulesEngine.nowEat()
+                val rem = NexoraRulesEngine.getRemainingAllowanceSeconds(appCtx)
+                val used = NexoraRulesEngine.getUsedAllowanceSeconds(appCtx)
+                val overrides = NexoraRulesEngine.getOverridesTodayCount(appCtx)
+                val state = when {
+                    NexoraRulesEngine.isOvernightLock(eat) -> "Overnight Lock"
+                    NexoraRulesEngine.getActiveLectureName(eat) != null -> "Lecture: ${NexoraRulesEngine.getActiveLectureName(eat)}"
+                    NexoraRulesEngine.getActiveStudyBlockName(eat) != null -> "Study: ${NexoraRulesEngine.getActiveStudyBlockName(eat)}"
+                    else -> "Daytime Window"
+                }
+                val payload = JSONObject().apply {
+                    put("remaining_sec", rem)
+                    put("used_sec", used)
+                    put("state", state)
+                    put("overrides_today", overrides)
+                    if (!tamperAlert.isNullOrBlank()) put("tamper_alert", tamperAlert)
+                }
+                val conn = (URL("$baseUrl/api/companion/sync").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    connectTimeout = 8000
+                    readTimeout = 8000
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json")
+                    setRequestProperty("X-Nexora-Secret", getSecret(appCtx))
+                }
+                conn.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
+                val code = conn.responseCode
+                val body = (if (code in 200..299) conn.inputStream else conn.errorStream)
+                    ?.bufferedReader()?.readText() ?: ""
+                if (code in 200..299) {
+                    val json = JSONObject(body)
+                    val bonusMin = json.optInt("bonus_minutes", 0)
+                    if (bonusMin > 0) {
+                        val todayKey = "used_" + SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+                        val sp = appCtx.getSharedPreferences("nexora_prefs", Context.MODE_PRIVATE)
+                        val curUsed = sp.getLong(todayKey, 0L)
+                        sp.edit().putLong(todayKey, (curUsed - bonusMin * 60L).coerceAtLeast(0L)).apply()
+                    }
+                    val stamp = SimpleDateFormat("hh:mm a", Locale.US).format(Date())
+                    val statusMsg = if (bonusMin > 0) "Synced at $stamp (+${bonusMin}m bonus applied)" else "Synced at $stamp"
+                    appCtx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                        .putString(KEY_LAST_SYNC, statusMsg)
+                        .putLong(KEY_LAST_TS, System.currentTimeMillis())
+                        .apply()
+                    onDone?.invoke(statusMsg)
+                } else {
+                    onDone?.invoke("Sync failed (HTTP $code)")
+                }
+            } catch (e: Exception) {
+                onDone?.invoke("Offline (${e.javaClass.simpleName})")
+            }
+        }.start()
+    }
+}
