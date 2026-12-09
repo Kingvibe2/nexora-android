@@ -9,9 +9,9 @@ import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-imporoid.os.PowerManager
+import android.os.PowerManager
 import android.os.Process
-imporoid.provider.Settings
+import android.provider.Settings
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.ViewGroup
@@ -64,10 +64,10 @@ class MainActivity : AppCompatActivity() {
         val overnightLock = NexoraRulesEngine.isOvernightStrictLock()
         val overrideActive = NexoraRulesEngine.isEmergencyOverrideActive(this)
 
-        addTeXt(root, "NEXORA", 30f, accentColor, true)
+        addText(root, "NEXORA", 30f, accentColor, true)
         addText(root, "COMPANION 2.0   •  $lcNow", 13f, secondaryText, true)
         addSpace(root, 18)
-        addTeXt(root, "Your digital discipline dashboard", 21f, mainText, true)
+        addText(root, "Your digital discipline dashboard", 21f, mainText, true)
         addText(root, "Local-first enforcement for Bahir Dar University schedule.", 14f, secondaryText)
         addSpace(root, 18)
 
@@ -96,7 +96,7 @@ class MainActivity : AppCompatActivity() {
         root.addView(permCard, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(14) })
         addText(permCard, "REQUIRED ANDROID PERMISSIONS", 12f, accentColor, true)
         addSpace(permCard, 8)
-        addTeXt(permCard, "Usage Access: ${if (usageGranted) "ON" else "OFF"}  |  Guard Service: ${if (accessGranted) "ON" else "OFF"}\nOverlay: ${if (overlayGranted) "ON" else "OFF"}  |  Battery Unrestricted: ${if (batteryIgnored) "ON" else "OFF"}", 13f, mainText, true)
+        addText(permCard, "Usage Access: ${if (usageGranted) "ON" else "OFF"}  |  Guard Service: ${if (accessGranted) "ON" else "OFF"}\nOverlay: ${if (overlayGranted) "ON" else "OFF"}  |  Battery Unrestricted: ${if (batteryIgnored) "ON" else "OFF"}", 13f, mainText, true)
         addSpace(permCard, 10)
         if (!usageGranted) addActionButton(permCard, "1. Grant Usage Access") { startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
 }
@@ -127,10 +127,10 @@ class MainActivity : AppCompatActivity() {
     private fun addSection(parent: LinearLayout, heading: String, value: String, description: String) {
         val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(16), dp(16), dp(16)); background = GradientDrawable().apply { setColor(cardColor); cornerRadius = dp(16).toFloat() } }
         parent.addView(card, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(14) })
-        addText(card, heading, 12f, accentColor, true); addSpace(card, 8); addTeXt(card, value, 17f, mainText, true); addSpace(card, 6); addText(card, description, 13f, secondaryText)
+        addText(card, heading, 12f, accentColor, true); addSpace(card, 8); addText(card, value, 17f, mainText, true); addSpace(card, 6); addText(card, description, 13f, secondaryText)
     }
 
-    private fun addTeXt(parent: LinearLayout, value: String, size: Float, color: Int, bold: Boolean = false) {
+    private fun addText(parent: LinearLayout, value: String, size: Float, color: Int, bold: Boolean = false) {
         val text = TextView(this).apply { text = value; textSize = size; setTextColor(color); if (bold) typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.START }
         parent.addView(text, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
     }
