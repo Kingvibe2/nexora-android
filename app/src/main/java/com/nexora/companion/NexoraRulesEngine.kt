@@ -16,7 +16,7 @@ object NexoraRulesEngine {
     private const val KEY_OVERRIDE_COUNT = "override_count_today"
     private const val KEY_OVERRIDE_DAY = "override_day_key"
     private const val KEY_LAST_ALERT_LEVEL = "last_alert_level"
-    private val EAT_ZONE: ZoneId = ZoneId'.if("Africa/Addis_Ababa")
+    private val EAT_ZONE: ZoneId = ZoneId.of("Africa/Addis_Ababa")
 
     const val DAILY_ALLOWANCE_SECONDS = 3600L
 

@@ -9,9 +9,9 @@ import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.os.PowerManager
+imporoid.os.PowerManager
 import android.os.Process
-import android.provider.Settings
+imporoid.provider.Settings
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.ViewGroup
@@ -23,13 +23,11 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 
 class MainActivity : AppCompatActivity() {
-
     private val backgroundColor = Color.rgb(15, 18, 28)
     private val cardColor = Color.rgb(29, 35, 49)
     private val accentColor = Color.rgb(91, 145, 255)
     private val mainText = Color.WHITE
     private val secondaryText = Color.rgb(180, 190, 207)
-
     private lateinit var root: LinearLayout
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -37,14 +35,8 @@ class MainActivity : AppCompatActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             ActivityCompat.requestPermissions(this, arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 101)
         }
-        val scroll = ScrollView(this).apply {
-            setBackgroundColor(backgroundColor)
-            isFillViewport = true
-        }
-        root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(28), dp(20), dp(28))
-        }
+        val scroll = ScrollView(this).apply { setBackgroundColor(backgroundColor); isFillViewport = true }
+        root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(28), dp(20), dp(28)) }
         scroll.addView(root)
         setContentView(scroll)
     }
@@ -107,31 +99,19 @@ class MainActivity : AppCompatActivity() {
         addTeXt(permCard, "Usage Access: ${if (usageGranted) "ON" else "OFF"}  |  Guard Service: ${if (accessGranted) "ON" else "OFF"}\nOverlay: ${if (overlayGranted) "ON" else "OFF"}  |  Battery Unrestricted: ${if (batteryIgnored) "ON" else "OFF"}", 13f, mainText, true)
         addSpace(permCard, 10)
         if (!usageGranted) addActionButton(permCard, "1. Grant Usage Access") { startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
-    private fun addPermissionsCard(usageGranted: Boolean, accessGranted: Boolean, overlayGranted: Boolean, batteryIgnored: Boolean) {
-        addPermissionsCard(usageGranted, accessGranted, overlayGranted, batteryIgnored)
-    }
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(16), dp(16), dp(16))
-            background = GradientDrawable().apply { setColor(cardColor); cornerRadius = dp(16).toFloat() }
-        }
-        root.addView(permCard, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(14) })
-        addText(permCard, "REQUIRED ANDROID PERMISSIONS", 12f, accentColor, true)
-        addSpace(permCard, 8)
-        addTeXt(permCard, "Usage Access: ${if (usageGranted) "ON" else "OFF"}  |  Guard Service: ${if (accessGranted) "ON" else "OFF"}\nOverlay: ${if (overlayGranted) "ON" else "OFF"}  |  Battery Unrestricted: ${if (batteryIgnored) "ON" else "OFF"}", 13f, mainText, true)
-        addSpace(permCard, 10)
-        if (!usageGranted) addActionButton(permCard, "1. Grant Usage Access") { startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
 }
         if (!accessGranted) addActionButton(permCard, "2. Enable Nexora Accessibility Guard") { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
         if (!overlayGranted) addActionButton(permCard, "3. Allow Display Over Other Apps") { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) }
         if (!batteryIgnored) addActionButton(permCard, "4. Disable Samsung Battery Optimization") { startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))) }
         if (usageGranted && accessGranted && overlayGranted && batteryIgnored) addText(permCard, "All 4 enforcement permissions are active.", 13f, Color.rgb(120, 220, 150), true)
     }
+
     private fun addActionButton(parent: LinearLayout, label: String, onClick: () -> Unit) {
         val btn = Button(this).apply { text = label; setOnClickListener { onClick() } }
         parent.addView(btn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(8) })
     }
 
-    private fun hasUsageStatsPermission(): Boolean = (getSystemService(Context.APP_OPS_SERVICE)as AppOpsManager).checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), packageName) == AppOpsManager.MODE_ALLOWED
+    private fun hasUsageStatsPermission(): Boolean = (getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager).checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), packageName) == AppOpsManager.MODE_ALLOWED
 
     private fun isAccessibilityEnabled(): Boolean {
         val expected = "$packageName/${NexoraGuardService::class.java.canonicalName}"
