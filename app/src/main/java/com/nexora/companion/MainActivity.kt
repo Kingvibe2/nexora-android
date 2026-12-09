@@ -125,7 +125,6 @@ class MainActivity : AppCompatActivity() {
         if (!batteryIgnored) addActionButton(permCard, "4. Disable Samsung Battery Optimization") { startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))) }
         if (usageGranted && accessGranted && overlayGranted && batteryIgnored) addText(permCard, "All 4 enforcement permissions are active.", 13f, Color.rgb(120, 220, 150), true)
     }
-
     private fun addActionButton(parent: LinearLayout, label: String, onClick: () -> Unit) {
         val btn = Button(this).apply { text = label; setOnClickListener { onClick() } }
         parent.addView(btn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(8) })
