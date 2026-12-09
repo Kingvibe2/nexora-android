@@ -1,0 +1,122 @@
+package com.nexora.companion
+
+import android.content.Context
+import android.media.AudioManager
+import android.media.ToneGenerator
+import android.os.Handler
+import android.os.Looper
+import android.speech.tts.TextToSpeech
+import java.time.ZonedDateTime
+import java.util.Locale
+
+object NexoraVoiceAnnouncer {
+    private var tts: TextToSpeech? = null
+    private var ready = false
+    private var lastStateKey = ""
+    private var lastApproachKey = ""
+    private var lastBlockSpokenMs = 0L
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    fun init(ctx: Context) {
+        if (tts != null) return
+        tts = TextToSpeech(ctx.applicationContext) { status ->
+            if (status == TextToSpeech.SUCCESS) {
+                tts?.language = Locale.US
+                tts?.setSpeechRate(1.02f)
+                ready = true
+            }
+        }
+    }
+
+    private fun isQuietSleepHours(eat: ZonedDateTime): Boolean {
+        val m = eat.hour * 60 + eat.minute
+        // Quiet between 10:30 PM EAT (4:30 PM LC) and 5:30 AM EAT (11:30 AM LC)
+        return m >= 22 * 60 + 30 || m < 5 * 60 + 30
+    }
+
+    fun speak(ctx: Context, message: String, urgent: Boolean = false, repeatTwice: Boolean = true) {
+        init(ctx)
+        val eat = NexoraRulesEngine.nowEat()
+        if (!urgent && isQuietSleepHours(eat)) return
+        mainHandler.post {
+            try {
+                val tone = if (urgent) ToneGenerator.TONE_PROP_BEEP2 else ToneGenerator.TONE_PROP_ACK
+                ToneGenerator(AudioManager.STREAM_NOTIFICATION, 95).startTone(tone, 300)
+            } catch (_: Exception) {}
+            mainHandler.postDelayed({
+                if (ready) {
+                    tts?.speak(message, TextToSpeech.QUEUE_ADD, null, "nexora_1_${System.currentTimeMillis()}")
+                    if (repeatTwice) {
+                        tts?.playSilentUtterance(1200L, TextToSpeech.QUEUE_ADD, "nexora_pause_${System.currentTimeMillis()}")
+                        tts?.speak("Again: $message", TextToSpeech.QUEUE_ADD, null, "nexora_2_${System.currentTimeMillis()}")
+                    }
+                }
+            }, 350L)
+        }
+    }
+
+    fun onBlockTriggered(ctx: Context, title: String) {
+        val now = System.currentTimeMillis()
+        if (now - lastBlockSpokenMs < 15_000L) return
+        lastBlockSpokenMs = now
+        val clean = title.lowercase(Locale.US).replaceFirstChar { it.uppercase() }
+        speak(ctx, "Blocked. $clean.", urgent = true, repeatTwice = false)
+    }
+
+    fun tickSchedule(ctx: Context) {
+        init(ctx)
+        val eat = NexoraRulesEngine.nowEat()
+        val lec = NexoraRulesEngine.getActiveLectureName(eat)
+        val std = NexoraRulesEngine.getActiveStudyBlockName(eat)
+        val overnight = NexoraRulesEngine.isOvernightStrictLock()
+
+        val curKey = when {
+            overnight -> "OVERNIGHT"
+            lec != null -> "LEC:$lec"
+            std != null -> "STD:$std"
+            else -> "FREE"
+        }
+
+        if (lastStateKey.isEmpty()) {
+            lastStateKey = curKey
+        } else if (curKey != lastStateKey) {
+            lastStateKey = curKey
+            val msg = when {
+                overnight -> "Overnight strict lock has started. Only Gmail, Outlook, and phone calls are allowed until morning."
+                lec != null -> "Lecture started: $lec. Entertainment and media apps are now locked."
+                std != null -> "Study block started: $std. Focus mode is active."
+                else -> "Restricted block finished. Your daytime window is now open."
+            }
+            speak(ctx, msg, urgent = false, repeatTwice = true)
+        }
+
+        val in5 = eat.plusMinutes(5)
+        val nextLec = NexoraRulesEngine.getActiveLectureName(in5)
+        val nextStd = NexoraRulesEngine.getActiveStudyBlockName(in5)
+        val nextOvernight = (in5.hour == 22 && in5.minute == 0)
+
+        val approachKey = when {
+            nextOvernight && !overnight -> "APP_OVERNIGHT"
+            nextLec != null && nextLec != lec -> "APP_LEC:$nextLec"
+            nextStd != null && nextStd != std -> "APP_STD:$nextStd"
+            else -> ""
+        }
+
+        if (approachKey.isNotEmpty() && approachKey != lastApproachKey) {
+            lastApproachKey = approachKey
+            val msg = when {
+                approachKey == "APP_OVERNIGHT" -> "5 minutes until overnight strict lock. Wrap up your tasks now."
+                approachKey.startsWith("APP_LEC:") -> "5 minutes until lecture: $nextLec."
+                else -> "5 minutes until study block: $nextStd."
+            }
+            speak(ctx, msg, urgent = false, repeatTwice = true)
+        }
+    }
+
+    fun shutdown() {
+        tts?.stop()
+        tts?.shutdown()
+        tts = null
+        ready = false
+    }
+}

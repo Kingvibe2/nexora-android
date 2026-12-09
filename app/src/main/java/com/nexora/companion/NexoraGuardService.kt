@@ -29,6 +29,7 @@ class NexoraGuardService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         createNotificationChannel()
+        NexoraVoiceAnnouncer.init(this)
         handler.post(ticker)
     }
 
@@ -42,6 +43,7 @@ class NexoraGuardService : AccessibilityService() {
     private fun enforcePackage(pkg: String) {
         val decision = NexoraRulesEngine.evaluateApp(this, pkg)
         if (decision.blocked) {
+            NexoraVoiceAnnouncer.onBlockTriggered(this, decision.reasonTitle)
             val intent = Intent(this, BlockScreenActivity::class.java).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
                 putExtra("blocked_pkg", pkg)
@@ -98,6 +100,7 @@ class NexoraGuardService : AccessibilityService() {
 
     override fun onDestroy() {
         NexoraSyncManager.syncNow(this, "Accessibility Guard Stopped/Disabled", null)
+        NexoraVoiceAnnouncer.shutdown()
         handler.removeCallbacks(ticker)
         super.onDestroy()
     }
