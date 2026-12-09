@@ -21,7 +21,7 @@ object NexoraRulesEngine {
     const val DAILY_ALLOWANCE_SECONDS = 3600L
 
     private val CONTROLLED_PACKAGES = setOf(
-        "com.zhiliaoapp.musically", "com.ss.android.ugc.trill",
+        "com.zhiliaoapp.musically", "com.zhiliaoapp.musically.go", "com.ss.android.ugc.trill.go", "com.tiktok.lite.go", "com.ss.android.ugc.trill",
         "com.facebook.katana", "com.facebook.lite",
         "com.instagram.android", "com.instagram.lite",
         "org.telegram.messenger", "org.telegram.messenger.web", "org.thunderdog.challegram",
