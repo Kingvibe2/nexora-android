@@ -122,7 +122,7 @@ object NexoraRulesEngine {
     }
 
     fun getUsedAllowanceSecondsToday(context: Context): Long {
-        val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) is? UsageStatsManager ?: return 0L
+        val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager ?: return 0L
         val now = nowEat()
         var resetTime = now.withHour(6).withMinute(0).withSecond(0).withNano(0)
         if (now.isBefore(resetTime)) resetTime = resetTime.minusDays(1)
