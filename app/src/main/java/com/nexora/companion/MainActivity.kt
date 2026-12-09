@@ -108,7 +108,8 @@ class MainActivity : AppCompatActivity() {
         addSpace(permCard, 10)
         if (!usageGranted) addActionButton(permCard, "1. Grant Usage Access") { startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
     private fun addPermissionsCard(usageGranted: Boolean, accessGranted: Boolean, overlayGranted: Boolean, batteryIgnored: Boolean) {
-        val permCard = LinearLayout(this).apply {
+        addPermissionsCard(usageGranted, accessGranted, overlayGranted, batteryIgnored)
+    }
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(16), dp(16), dp(16))
             background = GradientDrawable().apply { setColor(cardColor); cornerRadius = dp(16).toFloat() }
