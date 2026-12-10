@@ -21,6 +21,10 @@ class NexoraGuardService : AccessibilityService() {
             if (currentForegroundPkg.isNotEmpty()) {
                 enforcePackage(currentForegroundPkg)
             }
+            val pm = getSystemService(android.content.Context.POWER_SERVICE) as? android.os.PowerManager
+            val km = getSystemService(android.content.Context.KEYGUARD_SERVICE) as? android.app.KeyguardManager
+            val unlocked = (pm?.isInteractive == true) && (km?.isKeyguardLocked != true)
+            NexoraRulesEngine.onForegroundHeartbeat(this, currentForegroundPkg, unlocked)
             checkAllowanceCountdown()
             if (currentForegroundPkg.isNotBlank() && NexoraRulesEngine.isControlledEntertainmentApp(this, currentForegroundPkg)) NexoraVoiceAnnouncer.checkAllowanceVoiceWarning(this, NexoraRulesEngine.getRemainingAllowanceSeconds(this))
             handler.postDelayed(this, 3000L)

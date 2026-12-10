@@ -16,6 +16,8 @@ object NexoraRulesEngine {
     private const val KEY_OVERRIDE_COUNT = "override_count_today"
     private const val KEY_OVERRIDE_DAY = "override_day_key"
     private const val KEY_LAST_ALERT_LEVEL = "last_alert_level"
+    private const val KEY_LIVE_USED_SEC = "live_used_sec"
+    private const val KEY_LIVE_USED_DAY = "live_used_day"
     private val EAT_ZONE: ZoneId = ZoneId.of("Africa/Addis_Ababa")
 
     const val DAILY_ALLOWANCE_SECONDS = 3600L
@@ -141,31 +143,83 @@ object NexoraRulesEngine {
         }
     }
 
+    private var lastActivePkg: String = ""
+    private var lastActiveMonoMs: Long = 0L
+
+    fun onForegroundHeartbeat(context: Context, packageName: String, isScreenUnlocked: Boolean) {
+        val nowMono = android.os.SystemClock.elapsedRealtime()
+        if (!isScreenUnlocked || packageName.isBlank() || isEmergencyOverrideActive(context) || !isControlledEntertainmentApp(context, packageName)) {
+            lastActivePkg = ""
+            lastActiveMonoMs = 0L
+            return
+        }
+        if (lastActivePkg == packageName && lastActiveMonoMs > 0L) {
+            val deltaMs = (nowMono - lastActiveMonoMs).coerceIn(0L, 10_000L)
+            if (deltaMs >= 1000L) {
+                val addSec = deltaMs / 1000L
+                lastActiveMonoMs += addSec * 1000L
+                val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                val daykey = nowEat().minusHours(6).toLocalDate().toString()
+                val prev = if (prefs.getString(KEY_LIVE_USED_DAY, "") == daykey) prefs.getLong(KEY_LIVE_USED_SEC, 0L) else 0L
+                prefs.edit().putString(KEY_LIVE_USED_DAY, daykey).putLong(KEY_LIVE_USED_SEC, prev + addSec).apply()
+            }
+        } else {
+            lastActivePkg = packageName
+            lastActiveMonoMs = nowMono
+        }
+    }
+
     fun getUsedAllowanceSecondsToday(context: Context): Long {
-        val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager ?: return 0L
         val now = nowEat()
         var resetTime = now.withHour(6).withMinute(0).withSecond(0).withNano(0)
         if (now.isBefore(resetTime)) resetTime = resetTime.minusDays(1)
-        val startMs = resetTime.toInstant().toEpochMilli()
+        val resetMs = resetTime.toInstant().toEpochMilli()
         val endMs = now.toInstant().toEpochMilli()
-        val events = usm.queryEvents(startMs, endMs)
+
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val daykey = now.minusHours(6).toLocalDate().toString()
+        val liveSec = if (prefs.getString(KEY_LIVE_USED_DAY, "") == daykey) prefs.getLong(KEY_LIVE_USED_SEC, 0L) else 0L
+
+        val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager ?: return liveSec
+        val events = usm.queryEvents(resetMs - 2 * 3600_000L, endMs)
         val event = UsageEvents.Event()
         val activeStarts = mutableMapOf<String, Long>()
         var totalMs = 0L
+
         while (events.hasNextEvent()) {
             events.getNextEvent(event)
-            val pkg = event.packageName ?: continue
-            if (!isControlledEntertainmentApp(context, pkg)) continue
+            val ts = event.timeStamp
             when (event.eventType) {
-                UsageEvents.Event.ACTIVITY_RESUMED -> activeStarts[pkg] = event.timeStamp
+                UsageEvents.Event.ACTIVITY_RESUMED -> {
+                    val pkgName = event.packageName ?: continue
+                    if (isControlledEntertainmentApp(context, pkgName)) {
+                        if (!activeStarts.containsKey(pkgName)) activeStarts[pkgName] = maxOf(ts, resetMs)
+                    } else {
+                        val it = activeStarts.iterator()
+                        while (it.hasNext()) {
+                            val e = it.next()
+                            if (ts > e.value) totalMs += (ts - e.value)
+                            it.remove()
+                        }
+                    }
+                }
                 UsageEvents.Event.ACTIVITY_PAUSED, UsageEvents.Event.ACTIVITY_STOPPED -> {
-                    val started = activeStarts.remove(pkg)
-                    if (started != null && event.timeStamp >= started) totalMs += (event.timeStamp - started)
+                    val pkgName = event.packageName ?: continue
+                    val started = activeStarts.remove(pkgName)
+                    if (started != null && ts > started) totalMs += (ts - started)
+                }
+                16, 26 -> {
+                    val it = activeStarts.iterator()
+                    while (it.hasNext()) {
+                        val e = it.next()
+                        if (ts > e.value) totalMs += (ts - e.value)
+                        it.remove()
+                    }
                 }
             }
         }
-        for ((_, started) in activeStarts) if (endMs >= started) totalMs += (endMs - started)
-        return totalMs / 1000L
+        for ((_, started) in activeStarts) if (endMs > started) totalMs += (endMs - started)
+        return maxOf(totalMs / 1000L, liveSec)
     }
 
     fun getRemainingAllowanceSeconds(context: Context): Long = (DAILY_ALLOWANCE_SECONDS - getUsedAllowanceSecondsToday(context)).coerceAtLeast(0L)
