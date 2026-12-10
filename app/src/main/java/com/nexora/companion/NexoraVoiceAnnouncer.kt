@@ -99,6 +99,7 @@ object NexoraVoiceAnnouncer {
         val std = NexoraRulesEngine.getActiveStudyBlockName(eat)
         val overnight = NexoraRulesEngine.isOvernightStrictLock()
 
+        val freeGap = NexoraRulesEngine.getFreeAcademicPeriodPrompt(eat)
         val curKey = when {
             overnight -> "OVERNIGHT"
             lec != null -> "LEC:$lec"
