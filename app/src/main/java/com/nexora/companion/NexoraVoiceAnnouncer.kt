@@ -14,6 +14,8 @@ import java.util.Locale
 object NexoraVoiceAnnouncer {
     private var tts: TextToSpeech? = null
     private var ready = false
+    private var pendingMessage: String? = null
+    private var pendingRepeat: Boolean = true
     private var lastStateKey = ""
     private var lastApproachKey = ""
     private var lastBlockSpokenMs = 0L
@@ -33,6 +35,11 @@ object NexoraVoiceAnnouncer {
                         .build()
                 )
                 ready = true
+                    pendingMessage?.let { queued ->
+                        val rep = pendingRepeat
+                        pendingMessage = null
+                        speakNow(queued, rep)
+                    }
             } else {
                 tts = null
                 ready = false
@@ -52,20 +59,27 @@ object NexoraVoiceAnnouncer {
         mainHandler.post {
             try {
                 val tone = if (urgent) ToneGenerator.TONE_PROP_BEEP2 else ToneGenerator.TONE_PROP_ACK
-                ToneGenerator(AudioManager.STREAM_ALARM, 95).startTone(tone, 320)
+                val tg = ToneGenerator(AudioManager.STREAM_ALARM, 95)
+                tg.startTone(tone, 320)
+                mainHandler.postDelayed({ try { tg.release() } catch (_: Exception) {} }, 400L)
             } catch (_: Exception) {}
-            mainHandler.postDelayed({
-                if (ready) {
-                    val params = Bundle().apply {
-                        putInt(TextToSpeech.Engine.KEY_PARAM_STREAM, AudioManager.STREAM_ALARM)
-                    }
-                    tts?.speak(message, TextToSpeech.QUEUE_ADD, params, "nexora_1_${System.currentTimeMillis()}")
-                    if (repeatTwice) {
-                        tts?.playSilentUtterance(1100L, TextToSpeech.QUEUE_ADD, "nexora_pause_${System.currentTimeMillis()}")
-                        tts?.speak("Again: $message", TextToSpeech.QUEUE_ADD, params, "nexora_2_${System.currentTimeMillis()}")
-                    }
-                }
-            }, 380L)
+            if (ready && tts != null) {
+                mainHandler.postDelayed({ speakNow(message, repeatTwice) }, 380L)
+            } else {
+                pendingMessage = message
+                pendingRepeat = repeatTwice
+            }
+        }
+    }
+
+    private fun speakNow(message: String, repeatTwice: Boolean) {
+        val params = Bundle().apply {
+            putInt(TextToSpeech.Engine.KEY_PARAM_STREAM, AudioManager.STREAM_ALARM)
+        }
+        tts?.speak(message, TextToSpeech.QUEUE_ADD, params, "nexora_1_${System.currentTimeMillis()}")
+        if (repeatTwice) {
+            tts?.playSilentUtterance(1100L, TextToSpeech.QUEUE_ADD, "nexora_pause_${System.currentTimeMillis()}")
+            tts?.speak("Again: $message", TextToSpeech.QUEUE_ADD, params, "nexora_2_${System.currentTimeMillis()}")
         }
     }
 

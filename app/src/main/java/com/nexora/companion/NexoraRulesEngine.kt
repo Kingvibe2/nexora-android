@@ -112,7 +112,13 @@ object NexoraRulesEngine {
     }
 
     fun isControlledEntertainmentApp(context: Context, packageName: String): Boolean {
-        if (CONTROLLED_PACKAGES.contains(packageName)) return true
+        val lower = packageName.lowercase()
+        if (CONTROLLED_PACKAGES.contains(packageName) ||
+            lower.contains("tiktok") ||
+            lower.contains("musically") ||
+            lower.contains("ugc.trill") ||
+            lower.contains("ugc.aweme")
+        ) return true
         return try {
             val info = context.packageManager.getApplicationInfo(packageName, 0)
             info.category == ApplicationInfo.CATEGORY_GAME || (info.flags and ApplicationInfo.FLAG_IS_GAME) != 0
@@ -184,7 +190,6 @@ object NexoraRulesEngine {
     }
 
     fun evaluateApp(context: Context, packageName: String): BlockDecision {
-        if (ALWAYS_SAFE_SYSTEM.contains(packageName)) return BlockDecision(false, "", "")
         if (isEmergencyOverrideActive(context)) return BlockDecision(false, "", "")
         val eat = nowEat()
         val isTamperPkg = packageName == "com.android.settings" || packageName.contains("packageinstaller")
@@ -192,13 +197,14 @@ object NexoraRulesEngine {
             val lec = getActiveLectureName(eat)
             val std = getActiveStudyBlockName(eat)
             val noTime = getRemainingAllowanceSeconds(context) <= 0L
-            if (lec != null || std != null || noTime) {
+            if (lec != null || std != null || noTime || isOvernightStrictLock(eat)) {
                 return BlockDecision(true, "ANTI-TAMPER PROTECTION", "Settings & Uninstaller are locked during active restrictions or 0m allowance.")
             }
         }
+        if (ALWAYS_SAFE_SYSTEM.contains(packageName)) return BlockDecision(false, "", "")
         if (isOvernightStrictLock(eat)) {
             return if (OVERNIGHT_ALLOWED_EXACT.contains(packageName)) BlockDecision(false, "", "")
-            else BlockDecision(true, "OVERNIGHT STRRCT LOCK (4:00 PM – 11:45 AM LC)", "Only ordinary calls, emergency calls, Gmail, and Outlook are permitted right now.")
+            else BlockDecision(true, "OVERNIGHT STRICT LOCK (4:00 PM – 11:45 AM LC)", "Only ordinary calls, emergency calls, Gmail, and Outlook are permitted right now.")
         }
         val activeLecture = getActiveLectureName(eat)
         if (activeLecture != null && (isControlledEntertainmentApp(context, packageName) || MEDIA_STUDY_BLOCKED.contains(packageName))) {
