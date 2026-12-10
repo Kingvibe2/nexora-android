@@ -22,6 +22,7 @@ class NexoraGuardService : AccessibilityService() {
                 enforcePackage(currentForegroundPkg)
             }
             checkAllowanceCountdown()
+            if (currentForegroundPkg.isNotBlank() && NexoraRulesEngine.isControlledEntertainmentApp(this, currentForegroundPkg)) NexoraVoiceAnnouncer.checkAllowanceVoiceWarning(this, NexoraRulesEngine.getRemainingAllowanceSeconds(this))
             handler.postDelayed(this, 3000L)
         }
     }

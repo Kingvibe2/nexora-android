@@ -18,6 +18,7 @@ object NexoraVoiceAnnouncer {
     private var pendingRepeat: Boolean = true
     private var lastStateKey = ""
     private var lastApproachKey = ""
+    private var lastRoutineSlotKey = ""
     private var lastBlockSpokenMs = 0L
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -102,6 +103,8 @@ object NexoraVoiceAnnouncer {
             overnight -> "OVERNIGHT"
             lec != null -> "LEC:$lec"
             std != null -> "STD:$std"
+            freeGap != null -> "GAP:${freeGap.first}"
+            freeGap != null -> "GAP:${freeGap.first}"
             else -> "FREE"
         }
 
@@ -111,13 +114,16 @@ object NexoraVoiceAnnouncer {
             lastStateKey = curKey
             val msg = when {
                 overnight -> "Overnight strict lock has started. Only Gmail, Outlook, and phone calls are allowed until morning."
-                lec != null -> "Lecture started: $lec. Entertainment and media apps are now locked."
+                lec != null -> "Class started: $lec. Take your notebook and focus."
+                freeGap != null -> freeGap.second
                 std != null -> "Study block started: $std. Focus mode is active."
                 else -> "Restricted block finished. Your daytime window is now open."
             }
             speak(ctx, msg, urgent = false, repeatTwice = true)
         }
 
+        val rs = NexoraRulesEngine.getRoutineGuidanceSlot(eat)
+        if (rs != null) { val dk = "${eat.toLocalDate()}:${rs.first}"; if (dk != lastRoutineSlotKey) { lastRoutineSlotKey = dk; speak(ctx, rs.second, urgent = false, repeatTwice = true) } }
         val in5 = eat.plusMinutes(5)
         val nextLec = NexoraRulesEngine.getActiveLectureName(in5)
         val nextStd = NexoraRulesEngine.getActiveStudyBlockName(in5)
@@ -141,6 +147,11 @@ object NexoraVoiceAnnouncer {
         }
     }
 
+    fun checkAllowanceVoiceWarning(ctx: Context, remainingSeconds: Long) {
+        val lvl = NexoraRulesEngine.shouldFireCountdownAlert(ctx, remainingSeconds) ?: return
+        val msg = when (lvl) { 600 -> "Leisure time warning. 10 minutes of entertainment allowance remaining today."; 300 -> "5 minutes of entertainment allowance left. Wrap up what you are doing."; 60 -> "Final warning. 1 minute of leisure time remaining before apps lock."; 20 -> "20 seconds of leisure time left."; 0 -> "Your 60-minute daily entertainment allowance is finished. Focus on your work."; else -> return }
+        speak(ctx, msg, urgent = true, repeatTwice = (lvl == 300 || lvl == 0))
+    }
     fun shutdown() {
         tts?.stop()
         tts?.shutdown()

@@ -19,6 +19,8 @@ object NexoraRulesEngine {
     private val EAT_ZONE: ZoneId = ZoneId.of("Africa/Addis_Ababa")
 
     const val DAILY_ALLOWANCE_SECONDS = 3600L
+    const val MAX_DAILY_OVERRIDES = 3
+    private val ALL_DAY_FILM_VIDEO_PACKAGES = setOf("org.videolan.vlc","com.mxtech.videoplayer.ad","com.mxtech.videoplayer.pro","com.inshot.player","com.kmplayer","com.bsplayer.bspandroid.free","com.netflix.mediaclient","com.amazon.avod.thirdpartyclient","com.disney.disneyplus","com.google.android.videos","com.plexapp.android","tv.twitch.android.app","com.nst.iptvsmarterstvbox")
 
     private val CONTROLLED_PACKAGES = setOf(
         "com.zhiliaoapp.musically", "com.zhiliaoapp.musically.go", "com.ss.android.ugc.trill.go", "com.tiktok.lite.go", "com.ss.android.ugc.trill",
@@ -69,48 +71,60 @@ object NexoraRulesEngine {
     }
 
     fun getActiveLectureName(eat: ZonedDateTime = nowEat()): String? {
-        val mins = eat.hour * 60 + eat.minute
-        fun inRange(h1: Int, m1: Int, h2: Int, m2: Int) = mins in (h1 * 60 + m1) until (h2 * 60 + m2)
+        val m = eat.hour * 60 + eat.minute
+        fun r(a: Int, b: Int, c: Int, d: Int) = m in (a * 60 + b) until (c * 60 + d)
         return when (eat.dayOfWeek) {
-            DayOfWeek.MONDAY -> when {
-                inRange(8, 20, 11, 0) -> "Communicative English Lecture (Periods 1-3)"
-                inRange(13, 30, 16, 10) -> "General Psychology Lecture (Periods 5-7)"
-                else -> null
-            }
-            DayOfWeek.TUESDAY -> when {
-                inRange(8, 20, 10, 5) -> "General Physics Lecture (Periods 1-2)"
-                inRange(13, 30, 15, 15) -> "Physical Fitness Lecture (Periods 5-6)"
-                else -> null
-            }
-            DayOfWeek.WEDNESDAY -> when {
-                inRange(8, 20, 11, 0) -> "Mathematics Lecture (Periods 1-3)"
-                inRange(13, 30, 16, 10) -> "Geography of Ethiopia Lecture (Periods 5-7)"
-                else -> null
-            }
-            DayOfWeek.THURSDAY -> when {
-                inRange(8, 20, 11, 0) -> "General Physics Lecture (Periods 1-3)"
-                inRange(13, 30, 16, 10) -> "Critical Thinking Lecture (Periods 5-7)"
-                else -> null
-            }
-            DayOfWeek.FRIDAY -> when {
-                inRange(13, 30, 17, 5) -> "Civic Education & Math Lectures (Periods 5-8)"
-                else -> null
-            }
+            DayOfWeek.MONDAY -> when { r(8,20,11,0) -> "Communicative English Skills I (FLEn1011, Periods 1-3)"; r(13,30,16,10) -> "General Psychology (Psyc1011, Periods 5-7)"; else -> null }
+            DayOfWeek.TUESDAY -> when { r(8,20,10,5) -> "General Physics Tutorial (Phys1011, T1-2)"; r(13,30,15,15) -> "Physical Fitness (SpSc1011, Periods 5-6, Room B2R1)"; else -> null }
+            DayOfWeek.WEDNESDAY -> when { r(8,20,11,0) -> "Mathematics for Natural Sciences (Math1011, Periods 1-3, Room B2R9)"; r(13,30,16,10) -> "Geography of Ethiopia & the Horn (GeES1011, Periods 5-7)"; else -> null }
+            DayOfWeek.THURSDAY -> when { r(8,20,11,0) -> "General Physics (Phys1011, Periods 1-3)"; r(13,30,16,10) -> "Critical Thinking (LoCT1011, Periods 5-7)"; else -> null }
+            DayOfWeek.FRIDAY -> when { r(13,30,15,15) -> "Moral and Civic Education (MCiE1012, Periods 5-6)"; r(15,20,17,5) -> "Mathematics Tutorial (Math1011, T7-8, Room B2R9)"; else -> null }
             else -> null
         }
     }
-
-    fun getActiveStudyBlockName(eat: ZonedDateTime = nowEat()): String? {
-        val mins = eat.hour * 60 + eat.minute
-        fun inRange(h1: Int, m1: Int, h2: Int, m2: Int) = mins in (h1 * 60 + m1) until (h2 * 60 + m2)
+    fun getFreeAcademicPeriodPrompt(eat: ZonedDateTime = nowEat()): Pair<String, String>? {
+        if (getActiveLectureName(eat) != null || eat.dayOfWeek == DayOfWeek.SATURDAY || eat.dayOfWeek == DayOfWeek.SUNDAY) return null
+        val m = eat.hour * 60 + eat.minute
         return when {
-            inRange(6, 0, 8, 0) -> "Morning Study Block 1 (12:00-2:00 AM LC)"
-            inRange(18, 0, 19, 15) -> "Evening Study Block 2A (12:00-1:15 PM LC)"
-            inRange(19, 30, 20, 30) -> "Evening Study Block 2B (1:30-2:30 PM LC)"
+            m in (8*60+20) until (12*60) -> "FREE_AM" to "Free morning period. Entertainment stays locked. Review today's lecture notes, solve practice questions, or handle other work."
+            m in (13*60+30) until (17*60+5) -> "FREE_PM" to "Free afternoon period. Entertainment stays locked. Use this time for review or other tasks."
             else -> null
         }
     }
-
+    fun isAcademicDaytimeWindow(eat: ZonedDateTime = nowEat()): Boolean {
+        if (eat.dayOfWeek == DayOfWeek.SATURDAY || eat.dayOfWeek == DayOfWeek.SUNDAY) return false
+        val m = eat.hour * 60 + eat.minute
+        return (m in (8*60+20) until (12*60)) || (m in (13*60+30) until (17*60+5))
+    }
+    fun getActiveStudyBlockName(eat: ZonedDateTime = nowEat()): String? {
+        val m = eat.hour * 60 + eat.minute
+        return when {
+            m in (6*60) until (7*60) -> "Morning Main Study Block (12:00-1:00 AM LC)"
+            m in (7*60) until (8*60) -> "Morning Active Recall Block (1:00-2:00 AM LC)"
+            m in (18*60) until (19*60+15) -> "Evening Focused Study 2A (12:00-1:15 PM LC)"
+            m in (19*60+30) until (20*60+30) -> "Evening Practice & Review 2B (1:30-2:30 PM LC)"
+            else -> null
+        }
+    }
+    fun getRoutineGuidanceSlot(eat: ZonedDateTime = nowEat()): Pair<String, String>? {
+        if (isOvernightStrictLock(eat) || getActiveLectureName(eat) != null) return null
+        val m = eat.hour * 60 + eat.minute
+        return when {
+            m in (6*60) until (7*60) -> "STD_MAIN" to "Morning main study block. Work on today's first priority midterm subject and solve problems independently."
+            m in (7*60) until (8*60) -> "STD_RECALL" to "Active recall hour. Close your notes and recall formulas, definitions, vocabulary, and key concepts."
+            m in (12*60) until (13*60+30) -> "LUNCH" to "Lunch break until 7:30 LC. Eat and recharge."
+            m in (17*60+5) until (18*60) -> "DINNER" to "Dinner window open until 12:00 PM local time. Eat and prepare for evening study."
+            m in (18*60) until (19*60+15) -> "STD_2A" to "Evening focused study started. Work through your second priority subject problems without looking at solutions."
+            m in (19*60+15) until (19*60+30) -> "BREAK_15" to "15-minute study break. Rest your eyes before practice questions."
+            m in (19*60+30) until (20*60+30) -> "STD_2B" to "Evening practice block. Solve midterm questions, correct mistakes, and note weak areas."
+            m in (20*60+30) until (21*60) -> "WIND_DOWN" to "Study blocks complete. Prepare materials for tomorrow and wind down for sleep."
+            else -> null
+        }
+    }
+    fun isAllDayBlockedFilmApp(context: Context, packageName: String): Boolean {
+        if (ALL_DAY_FILM_VIDEO_PACKAGES.contains(packageName)) return true
+        return try { val info = context.packageManager.getApplicationInfo(packageName, 0); info.category == ApplicationInfo.CATEGORY_VIDEO || info.category == ApplicationInfo.CATEGORY_MOVIES } catch (_: PackageManager.NameNotFoundException) { false }
+    }
     fun isControlledEntertainmentApp(context: Context, packageName: String): Boolean {
         val lower = packageName.lowercase()
         if (CONTROLLED_PACKAGES.contains(packageName) ||
@@ -166,11 +180,14 @@ object NexoraRulesEngine {
         return ((prefs.getLong(KEY_OVERRIDE_UNTIL, 0L) - System.currentTimeMillis()) / 1000L).coerceAtLeast(0L)
     }
 
-    fun activateEmergencyOverride(context: Context) {
+    fun canUseEmergencyOverride(context: Context): Boolean = getOverridesTodayCount(context) < MAX_DAILY_OVERRIDES
+    fun activateEmergencyOverride(context: Context): Boolean {
+        if (!canUseEmergencyOverride(context)) return false
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val dayKey = nowEat().minusHours(6).toLocalDate().toString()
         val count = if (prefs.getString(KEY_OVERRIDE_DAY, "") == dayKey) prefs.getInt(KEY_OVERRIDE_COUNT, 0) + 1 else 1
         prefs.edit().putLong(KEY_OVERRIDE_UNTIL, System.currentTimeMillis() + 5 * 60 * 1000L).putString(KEY_OVERRIDE_DAY, dayKey).putInt(KEY_OVERRIDE_COUNT, count).apply()
+        return true
     }
 
     fun getOverridesTodayCount(context: Context): Int {
@@ -206,9 +223,11 @@ object NexoraRulesEngine {
             return if (OVERNIGHT_ALLOWED_EXACT.contains(packageName)) BlockDecision(false, "", "")
             else BlockDecision(true, "OVERNIGHT STRICT LOCK (4:00 PM – 11:45 AM LC)", "Only ordinary calls, emergency calls, Gmail, and Outlook are permitted right now.")
         }
+        if (isAllDayBlockedFilmApp(context, packageName)) return BlockDecision(true, "FILMS & MOVIES BLOCKED ALL DAY", "Movie and video players are blocked all day to protect your study focus.")
         val activeLecture = getActiveLectureName(eat)
-        if (activeLecture != null && (isControlledEntertainmentApp(context, packageName) || MEDIA_STUDY_BLOCKED.contains(packageName))) {
-            return BlockDecision(true, "LECTURE RESTRICTION ACTIVE", "$activeLecture is in session. Entertainment and media apps are locked.")
+        if (isAcademicDaytimeWindow(eat) && (isControlledEntertainmentApp(context, packageName) || MEDIA_STUDY_BLOCKED.contains(packageName))) {
+            val detail = if (activeLecture != null) "$activeLecture is in session. Entertainment and media apps are locked." else "Free period during academic hours (2:20-11:05 LC). Use this time for review or other work—entertainment stays locked."
+            return BlockDecision(true, "ACADEMIC DAYTIME LOCK ACTIVE", detail)
         }
         val activeStudy = getActiveStudyBlockName(eat)
         if (activeStudy != null && (isControlledEntertainmentApp(context, packageName) || MEDIA_STUDY_BLOCKED.contains(packageName))) {
