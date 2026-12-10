@@ -30,7 +30,7 @@ class NexoraTelegramVoiceListener : NotificationListenerService() {
         for (ch in raw) {
             if (ch.code in 32..126) sb.append(ch) else sb.append(' ')
         }
-        val clean = sb.toString().replace("\s+".toRegex(), " ").trim()
+        val clean = sb.toString().replace("\\s+".toRegex(), " ").trim()
         if (clean.isBlank()) return
 
         val now = System.currentTimeMillis()

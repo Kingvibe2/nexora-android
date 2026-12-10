@@ -24,9 +24,9 @@ class NexoraGuardService : AccessibilityService() {
             val pm = getSystemService(android.content.Context.POWER_SERVICE) as? android.os.PowerManager
             val km = getSystemService(android.content.Context.KEYGUARD_SERVICE) as? android.app.KeyguardManager
             val unlocked = (pm?.isInteractive == true) && (km?.isKeyguardLocked != true)
-            NexoraRulesEngine.onForegroundHeartbeat(this, currentForegroundPkg, unlocked)
+            NexoraRulesEngine.onForegroundHeartbeat(this@NexoraGuardService, currentForegroundPkg, unlocked)
             checkAllowanceCountdown()
-            if (currentForegroundPkg.isNotBlank() && NexoraRulesEngine.isControlledEntertainmentApp(this, currentForegroundPkg)) NexoraVoiceAnnouncer.checkAllowanceVoiceWarning(this, NexoraRulesEngine.getRemainingAllowanceSeconds(this))
+            if (currentForegroundPkg.isNotBlank() && NexoraRulesEngine.isControlledEntertainmentApp(this@NexoraGuardService, currentForegroundPkg)) NexoraVoiceAnnouncer.checkAllowanceVoiceWarning(this@NexoraGuardService, NexoraRulesEngine.getRemainingAllowanceSeconds(this@NexoraGuardService))
             handler.postDelayed(this, 3000L)
         }
     }
@@ -60,7 +60,7 @@ class NexoraGuardService : AccessibilityService() {
     }
 
     private fun checkAllowanceCountdown() {
-        if (!NexoraRulesEngine.isControlledEntertainmentApp(this, currentForegroundPkg)) return
+        if (!NexoraRulesEngine.isControlledEntertainmentApp(this@NexoraGuardService, currentForegroundPkg)) return
         if (NexoraRulesEngine.isOvernightStrictLock()) return
         val remaining = NexoraRulesEngine.getRemainingAllowanceSeconds(this)
         val alertSec = NexoraRulesEngine.shouldFireCountdownAlert(this, remaining) ?: return
