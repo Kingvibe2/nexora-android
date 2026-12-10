@@ -88,7 +88,7 @@ class BlockScreenActivity : AppCompatActivity() {
             typeface = Typeface.DEFAULT_BOLD
         }
         val boxHint = TextView(this).apply {
-            text = "Type I NEEDÄ 5 MINUTES FOR AN EMERGENCY below to unlock for 5 minutes (logged):"
+            text = "Type I NEED 5 MINUTES FOR AN EMERGENCY below to unlock for 5 minutes (logged):"
             textSize = 12f
             setTextColor(Color.rgb(180, 190, 207))
         }
@@ -102,7 +102,10 @@ class BlockScreenActivity : AppCompatActivity() {
             setOnClickListener {
                 val entered = input.text.toString().trim().uppercase()
                 if (entered == "I NEED 5 MINUTES FOR AN EMERGENCY") {
-                    NexoraRulesEngine.activateEmergencyOverride(this@BlockScreenActivity)
+                    if (!NexoraRulesEngine.activateEmergencyOverride(this@BlockScreenActivity)) {
+                    NexoraVoiceAnnouncer.speak(this@BlockScreenActivity, "Emergency override denied. Maximum 3 overrides per day reached.", urgent = true, repeatTwice = false)
+                    return@setOnClickListener
+                }
                     Toast.makeText(this@BlockScreenActivity, "5-minute override active.", Toast.LENGTH_LONG).show()
                     finish()
                 } else {

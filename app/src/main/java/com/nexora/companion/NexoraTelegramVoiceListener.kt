@@ -1,18 +1,43 @@
 package com.nexora.companion
+
 import android.app.Notification
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+
 class NexoraTelegramVoiceListener : NotificationListenerService() {
-    companion object { private var h = 0; private var t = 0L; private val P = setOf("org.telegram.messenger","org.telegram.messenger.web","org.thunderdog.challegram") }
+    companion object {
+        private var lastHash = 0
+        private var lastMs = 0L
+        private val TELEGRAM_PKGS = setOf(
+            "org.telegram.messenger",
+            "org.telegram.messenger.web",
+            "org.thunderdog.challegram"
+        )
+    }
+
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
-        sbn ?: return; if (!P.contains(sbn.packageName)) return
-        val e = sbn.notification?.extras ?: return
-        val title = e.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
-        val raw = (e.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: e.getCharSequence(Notification.EXTRA_TEXT))?.toString().orEmpty()
-        if (raw.isBlank() || (!title.contains("NEXORA", true) && !raw.contains("NEXORA", true)) || raw.contains("Nexora Companion Status", true)) return
-        val clean = raw.replace(Regex("[^A-Za-z0-9 .,!?:;()'\"-]"), " ").replace(Regex("\s+"), " ").trim()
-        val now = System.currentTimeMillis(); if (clean.isBlank() || (clean.hashCode() == h && now - t < 30000L)) return
-        h = clean.hashCode(); t = now
+        sbn ?: return
+        if (!TELEGRAM_PKGS.contains(sbn.packageName)) return
+        val extras = sbn.notification?.extras ?: return
+        val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+        val raw = (extras.getCharSequence(Notification.EXTRA_BIG_TEXT)
+            ?: extras.getCharSequence(Notification.EXTRA_TEXT))?.toString().orEmpty()
+        if (raw.isBlank()) return
+        if (!title.contains("NEXORA", ignoreCase = true) && !raw.contains("NEXORA", ignoreCase = true)) return
+        if (raw.contains("Nexora Companion Status", ignoreCase = true)) return
+
+        val sb = StringBuilder()
+        for (ch in raw) {
+            if (ch.code in 32..126) sb.append(ch) else sb.append(' ')
+        }
+        val clean = sb.toString().replace("\s+".toRegex(), " ").trim()
+        if (clean.isBlank()) return
+
+        val now = System.currentTimeMillis()
+        if (clean.hashCode() == lastHash && (now - lastMs) < 30_000L) return
+        lastHash = clean.hashCode()
+        lastMs = now
+
         NexoraVoiceAnnouncer.speak(applicationContext, clean, urgent = false, repeatTwice = true)
     }
 }
