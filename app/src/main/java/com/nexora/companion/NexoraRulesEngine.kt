@@ -125,7 +125,7 @@ object NexoraRulesEngine {
     }
     fun isAllDayBlockedFilmApp(context: Context, packageName: String): Boolean {
         if (ALL_DAY_FILM_VIDEO_PACKAGES.contains(packageName)) return true
-        return try { val info = context.packageManager.getApplicationInfo(packageName, 0); info.category == ApplicationInfo.CATEGORY_VIDEO || info.category == ApplicationInfo.CATEGORY_MOVIES } catch (_: PackageManager.NameNotFoundException) { false }
+        return try { val info = context.packageManager.getApplicationInfo(packageName, 0); info.category == ApplicationInfo.CATEGORY_VIDEO } catch (_: PackageManager.NameNotFoundException) { false }
     }
     fun isControlledEntertainmentApp(context: Context, packageName: String): Boolean {
         val lower = packageName.lowercase()
@@ -137,7 +137,8 @@ object NexoraRulesEngine {
         ) return true
         return try {
             val info = context.packageManager.getApplicationInfo(packageName, 0)
-            info.category == ApplicationInfo.CATEGORY_GAME || (info.flags and ApplicationInfo.FLAG_IS_GAME) != 0
+            info.category == ApplicationInfo.CATEGORY_GAME ||
+                info.category == ApplicationInfo.CATEGORY_VIDEO || (info.flags and ApplicationInfo.FLAG_IS_GAME) != 0
         } catch (_: PackageManager.NameNotFoundException) {
             false
         }
@@ -277,7 +278,6 @@ object NexoraRulesEngine {
             return if (OVERNIGHT_ALLOWED_EXACT.contains(packageName)) BlockDecision(false, "", "")
             else BlockDecision(true, "OVERNIGHT STRICT LOCK (4:00 PM – 11:45 AM LC)", "Only ordinary calls, emergency calls, Gmail, and Outlook are permitted right now.")
         }
-        if (isAllDayBlockedFilmApp(context, packageName)) return BlockDecision(true, "FILMS & MOVIES BLOCKED ALL DAY", "Movie and video players are blocked all day to protect your study focus.")
         val activeLecture = getActiveLectureName(eat)
         if (isAcademicDaytimeWindow(eat) && (isControlledEntertainmentApp(context, packageName) || MEDIA_STUDY_BLOCKED.contains(packageName))) {
             val detail = if (activeLecture != null) "$activeLecture is in session. Entertainment and media apps are locked." else "Free period during academic hours (2:20-11:05 LC). Use this time for review or other work—entertainment stays locked."
