@@ -27,8 +27,7 @@ class NexoraGuardService : AccessibilityService() {
             NexoraRulesEngine.onForegroundHeartbeat(this@NexoraGuardService, currentForegroundPkg, unlocked)
             checkAllowanceCountdown()
             NexoraVoiceAnnouncer.tickSchedule(this@NexoraGuardService)
-            if (currentForegroundPkg.isNotBlank() && NexoraRulesEngine.isControlledEntertainmentApp(this@NexoraGuardService, currentForegroundPkg)) NexoraVoiceAnnouncer.checkAllowanceVoiceWarning(this@NexoraGuardService, NexoraRulesEngine.getRemainingAllowanceSeconds(this@NexoraGuardService))
-            handler.postDelayed(this, 3000L)
+            handler.postDelayed(this, 1000L)
         }
     }
 
@@ -73,6 +72,7 @@ class NexoraGuardService : AccessibilityService() {
             else -> "Daily 60-minute allowance reached 0. Entertainment apps locked."
         }
         sendNotification("Nexora Screen-Time Alert", label)
+        NexoraVoiceAnnouncer.speak(this@NexoraGuardService, label, urgent = true, repeatTwice = (alertSec == 300 || alertSec == 0))
     }
 
     private fun createNotificationChannel() {

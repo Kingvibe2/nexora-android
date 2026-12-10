@@ -184,13 +184,23 @@ class MainActivity : AppCompatActivity() {
             }
         }
         card.addView(btnVoice)
+        addSpace(card, 8)
+        val btnNotifVoice = Button(this).apply {
+            text = "ENABLE TELEGRAM VOICE READER"
+            setTextColor(mainText)
+            background = GradientDrawable().apply { setColor(0xFF1F2937.toInt()); cornerRadius = dp(10).toFloat() }
+            setOnClickListener {
+                startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"))
+            }
+        }
+        card.addView(btnNotifVoice)
     }
 
     private fun showSyncDialog() {
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(12), dp(20), dp(4)) }
         val urlInput = android.widget.EditText(this).apply {
             hint = "https://onrender.com"
-            setText(NexoraSyncManager.getUrl(this@MainActivity))
+            setText(NexoraSyncManager.getUrl(this@MainActivity).ifBlank { "https://nexora-bot-luvk.onrender.com" })
         }
         val secInput = android.widget.EditText(this).apply {
             hint = "COMPANION_SECRET (default: nexora-bdu-2026)"
