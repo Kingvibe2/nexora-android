@@ -64,7 +64,9 @@ object NexoraSyncManager {
                     put("overrides_today", overrides.toInt())
                     if (!tamperAlert.isNullOrBlank()) put("tamper_alert", tamperAlert)
                 }
-                val conn = (URL("$baseUrl/api/companion/sync").openConnection() as HttpURLConnection).apply {
+                val cleanBase = baseUrl.trim().trimEnd('/').replace("http://", "https://")
+            var targetUrl = "$cleanBase/api/companion/sync"
+            var conn = (URL(targetUrl).openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"
                     connectTimeout = 8000
                     readTimeout = 8000
@@ -73,7 +75,23 @@ object NexoraSyncManager {
                     setRequestProperty("X-Nexora-Secret", getSecret(appCtx))
                 }
                 conn.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
-                val code = conn.responseCode
+                var code = conn.responseCode
+            if (code == 307 || code == 308) {
+                val loc = conn.getHeaderField("Location")
+                if (!loc.isNullOrBlank()) {
+                    targetUrl = if (loc.startsWith("http")) loc else "$cleanBase$loc"
+                    conn.disconnect()
+                    conn = (URL(targetUrl).openConnection() as HttpURLConnection).apply {
+                        requestMethod = "POST"
+                        setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+                        doOutput = true
+                        connectTimeout = 15000
+                        readTimeout = 15000
+                    }
+                    conn.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
+                    code = conn.responseCode
+                }
+            }
                 val body = (if (code in 200..299) conn.inputStream else conn.errorStream)
                     ?.bufferedReader()?.readText() ?: ""
                 if (code in 200..299) {

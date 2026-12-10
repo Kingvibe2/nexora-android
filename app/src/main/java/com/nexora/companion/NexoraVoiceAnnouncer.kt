@@ -59,6 +59,13 @@ object NexoraVoiceAnnouncer {
         if (!urgent && isQuietSleepHours(eat)) return
         mainHandler.post {
             try {
+                val am = ctx.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+                if (am != null && am.getStreamVolume(AudioManager.STREAM_ALARM) == 0) {
+                    val maxVol = am.getStreamMaxVolume(AudioManager.STREAM_ALARM)
+                    am.setStreamVolume(AudioManager.STREAM_ALARM, (maxVol * 0.8).toInt().coerceAtLeast(1), 0)
+                }
+            } catch (_: Exception) {}
+            try {
                 val tone = if (urgent) ToneGenerator.TONE_PROP_BEEP2 else ToneGenerator.TONE_PROP_ACK
                 val tg = ToneGenerator(AudioManager.STREAM_ALARM, 95)
                 tg.startTone(tone, 320)
