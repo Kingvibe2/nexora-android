@@ -33,10 +33,10 @@ class NexoraTelegramVoiceListener : NotificationListenerService() {
         val clean = sb.toString().trim().split(" ").filter { it.isNotEmpty() }.joinToString(" ")
         if (clean.isBlank()) return
 
-        val now = System.currentTimeMillis()
-        if (clean.hashCode() == lastHash && (now - lastMs) < 30_000L) return
+        val postTime = sbn.postTime
+        if (clean.hashCode() == lastHash && postTime == lastMs) return
         lastHash = clean.hashCode()
-        lastMs = now
+        lastMs = postTime
 
         NexoraVoiceAnnouncer.speak(applicationContext, clean, urgent = false, repeatTwice = true)
     }
