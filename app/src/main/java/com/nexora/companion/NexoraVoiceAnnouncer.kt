@@ -22,10 +22,19 @@ object NexoraVoiceAnnouncer {
     private var lastBlockSpokenMs = 0L
     private val mainHandler = Handler(Looper.getMainLooper())
 
+    private var initStartedMs = 0L
+
     fun init(ctx: Context) {
         if (tts != null && ready) return
-        if (tts != null) return
-        tts = TextToSpeech(ctx.applicationContext) { status ->
+        val now = System.currentTimeMillis()
+        if (tts != null && (now - initStartedMs) < 4000L) return
+        initStartedMs = now
+        mainHandler.post {
+            if (tts != null && ready) return@post
+            try { tts?.shutdown() } catch (_: Exception) {}
+            tts = null
+            ready = false
+            tts = TextToSpeech(ctx.applicationContext) { status ->
             if (status == TextToSpeech.SUCCESS) {
                 tts?.language = Locale.US
                 tts?.setSpeechRate(1.0f)
@@ -45,6 +54,7 @@ object NexoraVoiceAnnouncer {
                 tts = null
                 ready = false
             }
+        }
         }
     }
 
