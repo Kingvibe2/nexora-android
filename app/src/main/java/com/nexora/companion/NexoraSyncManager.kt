@@ -1,6 +1,7 @@
 package com.nexora.companion
 
 import android.content.Context
+import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -14,6 +15,37 @@ object NexoraSyncManager {
     private const val KEY_SECRET = "companion_secret"
     private const val KEY_LAST_SYNC = "last_sync"
     private const val KEY_LAST_TS = "last_ts"
+    private const val KEY_MISTAKES = "cached_mistakes"
+    private const val KEY_SOLVED_IDS = "solved_mistake_ids"
+
+    data class MistakeItem(val id: Int, val topic: String, val question: String)
+
+    fun getTwoMistakes(ctx: Context): List<MistakeItem> {
+        val raw = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_MISTAKES, "[]") ?: "[]"
+        val arr = JSONArray(raw)
+        val out = mutableListOf<MistakeItem>()
+        for (i in 0 until arr.length()) {
+            val obj = arr.getJSONObject(i)
+            out.add(MistakeItem(obj.getInt("id"), obj.optString("topic", "Review"), obj.getString("question")))
+            if (out.size == 2) break
+        }
+        return out
+    }
+
+    fun markMistakesSolved(ctx: Context, ids: List<Int>) {
+        if (ids.isEmpty()) return
+        val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val cached = JSONArray(prefs.getString(KEY_MISTAKES, "[]") ?: "[]")
+        val kept = JSONArray()
+        for (i in 0 until cached.length()) {
+            val obj = cached.getJSONObject(i)
+            if (obj.getInt("id") !in ids) kept.put(obj)
+        }
+        val solved = JSONArray(prefs.getString(KEY_SOLVED_IDS, "[]") ?: "[]")
+        ids.forEach { solved.put(it) }
+        prefs.edit().putString(KEY_MISTAKES, kept.toString()).putString(KEY_SOLVED_IDS, solved.toString()).apply()
+        syncNow(ctx, null, null)
+    }
 
     fun getUrl(ctx: Context): String =
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_URL, "") ?: ""
@@ -63,10 +95,13 @@ object NexoraSyncManager {
                     put("state", state)
                     put("overrides_today", overrides.toInt())
                     if (!tamperAlert.isNullOrBlank()) put("tamper_alert", tamperAlert)
+                    val sr = appCtx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_SOLVED_IDS, "[]") ?: "[]"
+                    val sa = JSONArray(sr)
+                    if (sa.length() > 0) put("solved_mistake_ids", sa)
                 }
                 val cleanBase = baseUrl.trim().trimEnd('/').replace("http://", "https://")
-            var targetUrl = "$cleanBase/api/companion/sync"
-            var conn = (URL(targetUrl).openConnection() as HttpURLConnection).apply {
+                var targetUrl = "$cleanBase/api/companion/sync"
+                var conn = (URL(targetUrl).openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"
                     connectTimeout = 8000
                     readTimeout = 8000
@@ -76,27 +111,31 @@ object NexoraSyncManager {
                 }
                 conn.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
                 var code = conn.responseCode
-            if (code == 307 || code == 308) {
-                val loc = conn.getHeaderField("Location")
-                if (!loc.isNullOrBlank()) {
-                    targetUrl = if (loc.startsWith("http")) loc else "$cleanBase$loc"
-                    conn.disconnect()
-                    conn = (URL(targetUrl).openConnection() as HttpURLConnection).apply {
-                        requestMethod = "POST"
-                        setRequestProperty("Content-Type", "application/json; charset=UTF-8")
-                        doOutput = true
-                        connectTimeout = 15000
-                        readTimeout = 15000
+                if (code == 307 || code == 308) {
+                    val loc = conn.getHeaderField("Location")
+                    if (!loc.isNullOrBlank()) {
+                        targetUrl = if (loc.startsWith("http")) loc else "$cleanBase$loc"
+                        conn.disconnect()
+                        conn = (URL(targetUrl).openConnection() as HttpURLConnection).apply {
+                            requestMethod = "POST"
+                            setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+                            doOutput = true
+                            connectTimeout = 15000
+                            readTimeout = 15000
+                        }
+                        conn.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
+                        code = conn.responseCode
                     }
-                    conn.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
-                    code = conn.responseCode
                 }
-            }
                 val body = (if (code in 200..299) conn.inputStream else conn.errorStream)
                     ?.bufferedReader()?.readText() ?: ""
                 if (code in 200..299) {
                     val json = JSONObject(body)
                     val bonusMin = json.optInt("bonus_minutes", 0)
+                    val ma = json.optJSONArray("mistakes")
+                    val ed = appCtx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                    if (ma != null) ed.putString(KEY_MISTAKES, ma.toString())
+                    ed.putString(KEY_SOLVED_IDS, "[]").apply()
                     if (bonusMin > 0) {
                         val todayKey = "used_" + SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
                         val sp = appCtx.getSharedPreferences("nexora_prefs", Context.MODE_PRIVATE)
