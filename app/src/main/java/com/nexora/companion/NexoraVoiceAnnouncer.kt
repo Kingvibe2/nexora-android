@@ -22,6 +22,8 @@ object NexoraVoiceAnnouncer {
     private var lastBlockSpokenMs = 0L
     private var lastSpokenHash = 0
     private var lastSpokenMs = 0L
+    private var lastDrillWindowKey = ""
+    private val queuedLectureMessages = mutableListOf<String>()
     private val mainHandler = Handler(Looper.getMainLooper())
 
     private var initStartedMs = 0L
@@ -83,6 +85,14 @@ object NexoraVoiceAnnouncer {
         init(ctx)
         val eat = NexoraRulesEngine.nowEat()
         if (!urgent && isQuietSleepHours(eat)) return
+        if (!urgent && NexoraRulesEngine.getActiveLectureName(eat) != null) {
+            synchronized(queuedLectureMessages) {
+                if (clean !in queuedLectureMessages && queuedLectureMessages.size < 5) {
+                    queuedLectureMessages.add(clean)
+                }
+            }
+            return
+        }
         mainHandler.post {
             try {
                 val am = ctx.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
