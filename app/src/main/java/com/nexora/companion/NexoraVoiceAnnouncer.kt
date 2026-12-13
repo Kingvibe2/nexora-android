@@ -20,6 +20,8 @@ object NexoraVoiceAnnouncer {
     private var lastApproachKey = ""
     private var lastRoutineSlotKey = ""
     private var lastBlockSpokenMs = 0L
+    private var lastSpokenHash = 0
+    private var lastSpokenMs = 0L
     private val mainHandler = Handler(Looper.getMainLooper())
 
     private var initStartedMs = 0L
@@ -64,6 +66,20 @@ object NexoraVoiceAnnouncer {
     }
 
     fun speak(ctx: Context, message: String, urgent: Boolean = false, repeatTwice: Boolean = true) {
+        val cleanMsg = message
+            .replace(Regex("https?://\\S+"), "")
+            .replace(Regex("www\\.\\S+"), "")
+            .replace(Regex("\\b[A-Za-z0-9_-]{24,}\\b"), "")
+            .replace(Regex("Source:\\s*$", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+        if (cleanMsg.isBlank()) return
+        val nowMs = System.currentTimeMillis()
+        val msgHash = cleanMsg.lowercase().hashCode()
+        if (msgHash == lastSpokenHash && (nowMs - lastSpokenMs) < 30_000L) return
+        lastSpokenHash = msgHash
+        lastSpokenMs = nowMs
+        val forceTwice = true
         init(ctx)
         val eat = NexoraRulesEngine.nowEat()
         if (!urgent && isQuietSleepHours(eat)) return
@@ -82,10 +98,10 @@ object NexoraVoiceAnnouncer {
                 mainHandler.postDelayed({ try { tg.release() } catch (_: Exception) {} }, 400L)
             } catch (_: Exception) {}
             if (ready && tts != null) {
-                mainHandler.postDelayed({ speakNow(message, repeatTwice) }, 380L)
+                mainHandler.postDelayed({ speakNow(cleanMsg, forceTwice) }, 380L)
             } else {
-                pendingMessage = message
-                pendingRepeat = repeatTwice
+                pendingMessage = cleanMsg
+                pendingRepeat = forceTwice
             }
         }
     }

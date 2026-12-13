@@ -1,6 +1,5 @@
 package com.nexora.companion
 
-import android.app.Notification
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 
@@ -8,35 +7,36 @@ class NexoraTelegramVoiceListener : NotificationListenerService() {
     companion object {
         private var lastHash = 0
         private var lastMs = 0L
-        private val TELEGRAM_PKGS = setOf(
-            "org.telegram.messenger",
-            "org.telegram.messenger.web",
-            "org.thunderdog.challegram"
-        )
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
-        sbn ?: return
-        if (!TELEGRAM_PKGS.contains(sbn.packageName)) return
-        val extras = sbn.notification?.extras ?: return
-        val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
-        val raw = (extras.getCharSequence(Notification.EXTRA_BIG_TEXT)
-            ?: extras.getCharSequence(Notification.EXTRA_TEXT))?.toString().orEmpty()
-        if (raw.isBlank()) return
+        val extras = sbn?.notification?.extras ?: return
+        val title = extras.getCharSequence("android.title")?.toString() ?: ""
+        val text = extras.getCharSequence("android.bigText")?.toString()
+            ?: extras.getCharSequence("android.text")?.toString() ?: ""
+        val raw = "$title. $text"
+
         if (!title.contains("NEXORA", ignoreCase = true) && !raw.contains("NEXORA", ignoreCase = true)) return
         if (raw.contains("Nexora Companion Status", ignoreCase = true)) return
 
+        val noUrls = raw
+            .replace(Regex("https?://\\S+"), "")
+            .replace(Regex("www\\.\\S+"), "")
+            .replace(Regex("\\b[A-Za-z0-9_-]{24,}\\b"), "")
+            .replace(Regex("Source:\\s*$", RegexOption.IGNORE_CASE), "")
+
         val sb = StringBuilder()
-        for (ch in raw) {
+        for (ch in noUrls) {
             if (ch.code in 32..126) sb.append(ch) else sb.append(' ')
         }
         val clean = sb.toString().trim().split(" ").filter { it.isNotEmpty() }.joinToString(" ")
         if (clean.isBlank()) return
 
-        val postTime = sbn.postTime
-        if (clean.hashCode() == lastHash && postTime == lastMs) return
-        lastHash = clean.hashCode()
-        lastMs = postTime
+        val now = System.currentTimeMillis()
+        val h = clean.lowercase().hashCode()
+        if (h == lastHash && (now - lastMs) < 60_000L) return
+        lastHash = h
+        lastMs = now
 
         NexoraVoiceAnnouncer.speak(applicationContext, clean, urgent = false, repeatTwice = true)
     }
