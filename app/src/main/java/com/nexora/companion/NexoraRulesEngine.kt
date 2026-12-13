@@ -261,6 +261,29 @@ object NexoraRulesEngine {
         return matched
     }
 
+
+    fun isLectureOrWalkBuffer(eat: ZonedDateTime = nowEat()): Boolean {
+        if (getActiveLectureName(eat) != null) return true
+        val m = eat.hour * 60 + eat.minute
+        fun b(h1: Int, m1: Int, h2: Int, m2: Int) = m in (h1 * 60 + m1 - 15) until (h2 * 60 + m2 + 15)
+        return when (eat.dayOfWeek) {
+            DayOfWeek.MONDAY -> b(8, 20, 11, 0) || b(13, 30, 16, 10)
+            DayOfWeek.TUESDAY -> b(8, 20, 10, 5) || b(13, 30, 15, 15)
+            DayOfWeek.WEDNESDAY -> b(8, 20, 11, 0) || b(13, 30, 16, 10)
+            DayOfWeek.THURSDAY -> b(8, 20, 11, 0) || b(13, 30, 16, 10)
+            DayOfWeek.FRIDAY -> b(13, 30, 15, 15) || b(15, 20, 17, 5)
+            else -> false
+        }
+    }
+
+    fun isPostStudyBreakWindow(eat: ZonedDateTime = nowEat()): Boolean {
+        if (isOvernightStrictLock(eat) || isLectureOrWalkBuffer(eat) || getActiveStudyBlockName(eat) != null) return false
+        val m = eat.hour * 60 + eat.minute
+        return (m in (8 * 60) until (8 * 60 + 5)) ||
+               (m in (19 * 60 + 15) until (19 * 60 + 30)) ||
+               (m in (20 * 60 + 30) until (21 * 60))
+    }
+
     fun evaluateApp(context: Context, packageName: String): BlockDecision {
         if (isEmergencyOverrideActive(context)) return BlockDecision(false, "", "")
         val eat = nowEat()
