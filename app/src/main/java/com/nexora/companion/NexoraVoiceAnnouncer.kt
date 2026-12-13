@@ -177,6 +177,27 @@ object NexoraVoiceAnnouncer {
                 }
             }
         }
+        if (lec == null) {
+            val flushed = synchronized(queuedLectureMessages) {
+                val copy = queuedLectureMessages.toList()
+                queuedLectureMessages.clear()
+                copy
+            }
+            if (flushed.isNotEmpty()) {
+                speak(ctx, "Class ended. Queued updates: " + flushed.joinToString(". "), urgent = false, repeatTwice = false)
+            }
+        }
+        if (NexoraRulesEngine.isPostStudyBreakWindow(eat)) {
+            val drillKey = "${eat.toLocalDate()}_${eat.hour}_${eat.minute / 15}"
+            if (lastDrillWindowKey != drillKey) {
+                val items = NexoraSyncManager.getTwoMistakes(ctx)
+                if (items.isNotEmpty()) {
+                    lastDrillWindowKey = drillKey
+                    val q = items[0]
+                    speak(ctx, "Post-study break drill in ${q.topic}. Recall this question: ${q.question}", urgent = false, repeatTwice = true)
+                }
+            }
+        }
         val rs = NexoraRulesEngine.getRoutineGuidanceSlot(eat)
         if (rs != null) { val dk = "${eat.toLocalDate()}:${rs.first}"; if (dk != lastRoutineSlotKey) { lastRoutineSlotKey = dk; speak(ctx, rs.second, urgent = false, repeatTwice = true) } }
         val in5 = eat.plusMinutes(5)
