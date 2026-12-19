@@ -223,7 +223,21 @@ object NexoraRulesEngine {
         return maxOf(totalMs / 1000L, liveSec)
     }
 
-    fun getRemainingAllowanceSeconds(context: Context): Long = (DAILY_ALLOWANCE_SECONDS - getUsedAllowanceSecondsToday(context)).coerceAtLeast(0L)
+    fun getBonusSecondsToday(context: Context): Long {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val dayKey = nowEat().minusHours(6).toLocalDate().toString()
+        return if (prefs.getString("bonus_day", "") == dayKey) prefs.getLong("bonus_sec", 0L) else 0L
+    }
+
+    fun addBonusMinutesToday(context: Context, minutes: Int) {
+        if (minutes <= 0) return
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val dayKey = nowEat().minusHours(6).toLocalDate().toString()
+        val cur = if (prefs.getString("bonus_day", "") == dayKey) prefs.getLong("bonus_sec", 0L) else 0L
+        prefs.edit().putString("bonus_day", dayKey).putLong("bonus_sec", cur + minutes * 60L).apply()
+    }
+
+    fun getRemainingAllowanceSeconds(context: Context): Long = (DAILY_ALLOWANCE_SECONDS + getBonusSecondsToday(context) - getUsedAllowanceSecondsToday(context)).coerceAtLeast(0L)
 
     fun isEmergencyOverrideActive(context: Context): Boolean {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -287,11 +301,12 @@ object NexoraRulesEngine {
     fun evaluateApp(context: Context, packageName: String): BlockDecision {
         if (isEmergencyOverrideActive(context)) return BlockDecision(false, "", "")
         val eat = nowEat()
-        val isTamperPkg = packageName == "com.android.settings" || packageName.contains("packageinstaller")
+        val isInstaller = packageName.contains("packageinstaller")
+        val isTamperPkg = packageName == "com.android.settings" || isInstaller
         if (isTamperPkg) {
             val lec = getActiveLectureName(eat)
             val std = getActiveStudyBlockName(eat)
-            val noTime = getRemainingAllowanceSeconds(context) <= 0L
+            val noTime = !isInstaller && getRemainingAllowanceSeconds(context) <= 0L
             if (lec != null || std != null || noTime || isOvernightStrictLock(eat)) {
                 return BlockDecision(true, "ANTI-TAMPER PROTECTION", "Settings & Uninstaller are locked during active restrictions or 0m allowance.")
             }

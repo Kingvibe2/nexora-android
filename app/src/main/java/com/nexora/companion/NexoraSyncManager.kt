@@ -137,10 +137,7 @@ object NexoraSyncManager {
                     if (ma != null) ed.putString(KEY_MISTAKES, ma.toString())
                     ed.putString(KEY_SOLVED_IDS, "[]").apply()
                     if (bonusMin > 0) {
-                        val todayKey = "used_" + SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
-                        val sp = appCtx.getSharedPreferences("nexora_prefs", Context.MODE_PRIVATE)
-                        val curUsed = sp.getLong(todayKey, 0L)
-                        sp.edit().putLong(todayKey, (curUsed - bonusMin * 60L).coerceAtLeast(0L)).apply()
+                        NexoraRulesEngine.addBonusMinutesToday(appCtx, bonusMin)
                     }
                     val stamp = SimpleDateFormat("hh:mm a", Locale.US).format(Date())
                     val statusMsg = if (bonusMin > 0) "Synced at $stamp (+${bonusMin}m bonus applied)" else "Synced at $stamp"
