@@ -88,8 +88,8 @@ object NexoraRulesEngine {
         if (getActiveLectureName(eat) != null || eat.dayOfWeek == DayOfWeek.SATURDAY || eat.dayOfWeek == DayOfWeek.SUNDAY) return null
         val m = eat.hour * 60 + eat.minute
         return when {
-            m in (8*60+20) until (12*60) -> "FREE_AM" to "Free morning period. Entertainment stays locked. Review today's lecture notes, solve practice questions, or handle other work."
-            m in (13*60+30) until (17*60+5) -> "FREE_PM" to "Free afternoon period. Entertainment stays locked. Use this time for review or other tasks."
+            m in (8*60+20) until (12*60) -> "FREE_AM" to "Hey Belay, you have a free morning period right now. Take a quick breather, review today's lecture notes, or solve a few practice questions while entertainment stays locked."
+            m in (13*60+30) until (17*60+5) -> "FREE_PM" to "Hey Belay, enjoy your free afternoon period! Use this quiet gap to review your notes or get ahead on your tasks."
             else -> null
         }
     }
@@ -112,14 +112,14 @@ object NexoraRulesEngine {
         if (isOvernightStrictLock(eat) || getActiveLectureName(eat) != null) return null
         val m = eat.hour * 60 + eat.minute
         return when {
-            m in (6*60) until (7*60) -> "STD_MAIN" to "Morning main study block. Work on today's first priority midterm subject and solve problems independently."
-            m in (7*60) until (8*60) -> "STD_RECALL" to "Active recall hour. Close your notes and recall formulas, definitions, vocabulary, and key concepts."
-            m in (12*60) until (13*60+30) -> "LUNCH" to "Lunch break until 7:30 LC. Eat and recharge."
-            m in (17*60+5) until (18*60) -> "DINNER" to "Dinner window open until 12:00 PM local time. Eat and prepare for evening study."
-            m in (18*60) until (19*60+15) -> "STD_2A" to "Evening focused study started. Work through your second priority subject problems without looking at solutions."
-            m in (19*60+15) until (19*60+30) -> "BREAK_15" to "15-minute study break. Rest your eyes before practice questions."
-            m in (19*60+30) until (20*60+30) -> "STD_2B" to "Evening practice block. Solve midterm questions, correct mistakes, and note weak areas."
-            m in (20*60+30) until (21*60) -> "WIND_DOWN" to "Study blocks complete. Prepare materials for tomorrow and wind down for sleep."
+            m in (6*60) until (7*60) -> "STD_MAIN" to "Good morning Belay! It's time to wake up and lock in for your morning main study block. Work on today's top priority subject and solve problems independently. You've got this!"
+            m in (7*60) until (8*60) -> "STD_RECALL" to "Hey Belay, active recall hour is on! Close your notes and test what you remember—formulas, definitions, and key concepts."
+            m in (12*60) until (13*60+30) -> "LUNCH" to "Hey Belay, solid morning work! Enjoy your lunch break until 7:30 LC, eat well, and recharge your energy."
+            m in (17*60+5) until (18*60) -> "DINNER" to "Hey Belay, your dinner window is open until 12:00 PM local time. Rest your mind, eat a good meal, and get ready for tonight's study session."
+            m in (18*60) until (19*60+15) -> "STD_2A" to "Good evening Belay! Your focused study block has started. Dive into your second priority subject and work through problems on your own."
+            m in (19*60+15) until (19*60+30) -> "BREAK_15" to "Nice focus, Belay! Take a 15-minute break, stretch, and rest your eyes before practice questions."
+            m in (19*60+30) until (20*60+30) -> "STD_2B" to "Alright Belay, evening practice block is here! Solve questions, circle any tricky mistakes, and master your weak areas."
+            m in (20*60+30) until (21*60) -> "WIND_DOWN" to "Great work today, Belay! Your study blocks are complete. Pack your bag for tomorrow, wind down, and get some well-earned sleep."
             else -> null
         }
     }

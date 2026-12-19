@@ -157,11 +157,11 @@ object NexoraVoiceAnnouncer {
         } else if (curKey != lastStateKey) {
             lastStateKey = curKey
             val msg = when {
-                overnight -> "Overnight strict lock has started. Only Gmail, Outlook, and phone calls are allowed until morning."
-                lec != null -> "Class started: $lec. Take your notebook and focus."
+                overnight -> "Good night Belay! Overnight strict lock has started. Get some rest—only Gmail, Outlook, and phone calls stay open until morning."
+                lec != null -> "Hey Belay, your class has started: $lec. Grab your notebook, stay sharp, and focus!"
                 freeGap != null -> freeGap.second
-                std != null -> "Study block started: $std. Focus mode is active."
-                else -> "Restricted block finished. Your daytime window is now open."
+                std != null -> "Hey Belay, your study block has started: $std. Put distractions aside—focus mode is active!"
+                else -> "Hey Belay, your restricted block is finished and your daytime window is open. Keep up the great momentum!"
             }
             speak(ctx, msg, urgent = false, repeatTwice = true)
         }
@@ -204,9 +204,9 @@ object NexoraVoiceAnnouncer {
         if (approachKey.isNotEmpty() && approachKey != lastApproachKey) {
             lastApproachKey = approachKey
             val msg = when {
-                approachKey == "APP_OVERNIGHT" -> "5 minutes until overnight strict lock. Wrap up your tasks now."
-                approachKey.startsWith("APP_LEC:") -> "5 minutes until lecture: $nextLec."
-                else -> "5 minutes until study block: $nextStd."
+                approachKey == "APP_OVERNIGHT" -> "Hey Belay, 5 minutes until overnight strict lock. Wrap up your tasks and get ready to wind down."
+                approachKey.startsWith("APP_LEC:") -> "Hey Belay, 5 minutes until your lecture: $nextLec. Get your notebook ready so you arrive relaxed!"
+                else -> "Hey Belay, 5 minutes until your study block: $nextStd. Settle in and get ready to focus!"
             }
             speak(ctx, msg, urgent = false, repeatTwice = true)
         }
