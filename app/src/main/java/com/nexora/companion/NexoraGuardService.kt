@@ -38,9 +38,53 @@ class NexoraGuardService : AccessibilityService() {
         handler.post(ticker)
     }
 
+    
+    private val BROWSER_PKGS = setOf(
+        "com.opera.browser", "com.opera.mini.native", "com.opera.gx", "com.opera.touch",
+        "com.android.chrome", "org.mozilla.firefox", "com.brave.browser",
+        "com.microsoft.emmx", "com.duckduckgo.mobile.android", "com.UCMobile.intl",
+        "com.mi.globalbrowser", "com.sec.android.app.sbrowser"
+    )
+    private val ENT_DOMAINS = listOf(
+        "youtube.com", "youtu.be", "facebook.com", "https://facebook.com", "fb.watch",
+        "tiktok.com", "instagram.com", "twitter.com", "x.com", "reddit.com", "netflix.com",
+        "youtube", "facebook", "tiktok", "instagram"
+    )
+
+    private fun containsEntSite(node: android.view.accessibility.AccessibilityNodeInfo?, depth: Int = 0): Boolean {
+        if (node == null || depth > 7) return false
+        val txt = (node.text?.toString() ?: "").lowercase()
+        val desc = (node.contentDescription?.toString() ?: "").lowercase()
+        if (txt.isNotEmpty() && ENT_DOMAINS.any { txt.contains(it) }) return true
+        if (desc.isNotEmpty() && ENT_DOMAINS.any { desc.contains(it) }) return true
+        for (i in 0 until node.childCount) {
+            val child = try { node.getChild(i) } catch (_: Exception) { null }
+            if (child != null) {
+                val hit = containsEntSite(child, depth + 1)
+                try { child.recycle() } catch (_: Exception) {}
+                if (hit) return true
+            }
+        }
+        return false
+    }
+
+    private fun resolveEffectivePackage(rawPkg: String): String {
+        val lower = rawPkg.lowercase()
+        if (BROWSER_PKGS.contains(lower) || lower.contains("opera") || lower.contains("browser")) {
+            val root = try { rootInActiveWindow } catch (_: Exception) { null }
+            if (root != null) {
+                val isEnt = containsEntSite(root, 0)
+                try { root.recycle() } catch (_: Exception) {}
+                if (isEnt) return "web.entertainment.browser"
+            }
+        }
+        return rawPkg
+    }
+
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        val pkg = event?.packageName?.toString() ?: return
-        if (pkg.isBlank()) return
+        val rawPkg = event?.packageName?.toString() ?: return
+        if (rawPkg.isBlank()) return
+        val pkg = resolveEffectivePackage(rawPkg)
         currentForegroundPkg = pkg
         enforcePackage(pkg)
     }

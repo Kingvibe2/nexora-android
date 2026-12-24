@@ -133,6 +133,8 @@ object NexoraSyncManager {
                     val json = JSONObject(body)
                     val bonusMin = json.optInt("bonus_minutes", 0)
                     val ma = json.optJSONArray("mistakes")
+                val tl = json.optJSONArray("today_lectures")
+                if (tl != null) NexoraRulesEngine.saveSyncedLectures(appCtx, eat.toLocalDate().toString(), tl.toString())
                     val ed = appCtx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
                     if (ma != null) ed.putString(KEY_MISTAKES, ma.toString())
                     ed.putString(KEY_SOLVED_IDS, "[]").apply()

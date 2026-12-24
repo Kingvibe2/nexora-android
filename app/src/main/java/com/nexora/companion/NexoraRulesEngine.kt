@@ -72,6 +72,35 @@ object NexoraRulesEngine {
         return mins >= 22 * 60 || mins < (5 * 60 + 45)
     }
 
+    
+    fun saveSyncedLectures(context: Context, dayStr: String, lecturesJson: String) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+            .putString("synced_lectures_day", dayStr)
+            .putString("synced_lectures_json", lecturesJson)
+            .apply()
+    }
+
+    fun getSyncedLectureName(context: Context, eat: ZonedDateTime = nowEat()): String? {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val todayStr = eat.toLocalDate().toString()
+        if (prefs.getString("synced_lectures_day", "") != todayStr) return null
+        val raw = prefs.getString("synced_lectures_json", "") ?: return null
+        if (raw.isBlank()) return null
+        return try {
+            val arr = org.json.JSONArray(raw)
+            val m = eat.hour * 60 + eat.minute
+            for (i in 0 until arr.length()) {
+                val obj = arr.getJSONObject(i)
+                val sm = obj.optInt("start_min", -1)
+                val em = obj.optInt("end_min", -1)
+                if (m in sm until em) return obj.optString("name", "Scheduled Session")
+            }
+            ""
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     fun getActiveLectureName(eat: ZonedDateTime = nowEat()): String? {
         val m = eat.hour * 60 + eat.minute
         fun r(a: Int, b: Int, c: Int, d: Int) = m in (a * 60 + b) until (c * 60 + d)
@@ -129,6 +158,7 @@ object NexoraRulesEngine {
     }
     fun isControlledEntertainmentApp(context: Context, packageName: String): Boolean {
         val lower = packageName.lowercase()
+        if (lower == "web.entertainment.browser") return true
         if (CONTROLLED_PACKAGES.contains(packageName) ||
             lower.contains("tiktok") ||
             lower.contains("musically") ||
@@ -304,7 +334,7 @@ object NexoraRulesEngine {
         val isInstaller = packageName.contains("packageinstaller")
         val isTamperPkg = packageName == "com.android.settings" || isInstaller
         if (isTamperPkg) {
-            val lec = getActiveLectureName(eat)
+            val lec = getSyncedLectureName(context, eat)?.ifEmpty { null } ?: getActiveLectureName(eat)
             val std = getActiveStudyBlockName(eat)
             val noTime = !isInstaller && getRemainingAllowanceSeconds(context) <= 0L
             if (lec != null || std != null || noTime || isOvernightStrictLock(eat)) {
@@ -316,7 +346,7 @@ object NexoraRulesEngine {
             return if (OVERNIGHT_ALLOWED_EXACT.contains(packageName)) BlockDecision(false, "", "")
             else BlockDecision(true, "OVERNIGHT STRICT LOCK (4:00 PM – 11:45 AM LC)", "Only ordinary calls, emergency calls, Gmail, and Outlook are permitted right now.")
         }
-        val activeLecture = getActiveLectureName(eat)
+        val activeLecture = getSyncedLectureName(context, eat)?.ifEmpty { null } ?: getActiveLectureName(eat)
         if (isAcademicDaytimeWindow(eat) && (isControlledEntertainmentApp(context, packageName) || MEDIA_STUDY_BLOCKED.contains(packageName))) {
             val detail = if (activeLecture != null) "$activeLecture is in session. Entertainment and media apps are locked." else "Free period during academic hours (2:20-11:05 LC). Use this time for review or other work—entertainment stays locked."
             return BlockDecision(true, "ACADEMIC DAYTIME LOCK ACTIVE", detail)
