@@ -46,17 +46,29 @@ class NexoraGuardService : AccessibilityService() {
         "com.mi.globalbrowser", "com.sec.android.app.sbrowser"
     )
     private val ENT_DOMAINS = listOf(
-        "youtube.com", "youtu.be", "facebook.com", "https://facebook.com", "fb.watch",
-        "tiktok.com", "instagram.com", "twitter.com", "x.com", "reddit.com", "netflix.com",
-        "youtube", "facebook", "tiktok", "instagram"
+        "youtube.com", "youtu.be",
+        "facebook.com", "fb.watch", "fb.com",
+        "tiktok.com", "instagram.com", "threads.net",
+        "twitter.com", "x.com",
+        "reddit.com", "pinterest.com",
+        "netflix.com", "twitch.tv",
+        "snapchat.com", "likee.video", "kwai.com"
     )
-
+    private fun isUrlBarNode(node: android.view.accessibility.AccessibilityNodeInfo): Boolean {
+        val cls = (node.className?.toString() ?: "").lowercase()
+        val viewId = (node.viewIdResourceName ?: "").lowercase()
+        if (cls.contains("edittext")) return true
+        if (viewId.contains("url") || viewId.contains("address") || viewId.contains("omnibox") || viewId.contains("location")) return true
+        return false
+    }
     private fun containsEntSite(node: android.view.accessibility.AccessibilityNodeInfo?, depth: Int = 0): Boolean {
-        if (node == null || depth > 7) return false
-        val txt = (node.text?.toString() ?: "").lowercase()
-        val desc = (node.contentDescription?.toString() ?: "").lowercase()
-        if (txt.isNotEmpty() && ENT_DOMAINS.any { txt.contains(it) }) return true
-        if (desc.isNotEmpty() && ENT_DOMAINS.any { desc.contains(it) }) return true
+        if (node == null || depth > 8) return false
+        if (isUrlBarNode(node)) {
+            val txt = (node.text?.toString() ?: "").lowercase().trim()
+            if (txt.isNotEmpty() && !txt.contains(" ") && ENT_DOMAINS.any { txt.contains(it) }) {
+                return true
+            }
+        }
         for (i in 0 until node.childCount) {
             val child = try { node.getChild(i) } catch (_: Exception) { null }
             if (child != null) {

@@ -23,14 +23,20 @@ object NexoraRulesEngine {
     const val DAILY_ALLOWANCE_SECONDS = 3600L
     const val MAX_DAILY_OVERRIDES = 3
     private val ALL_DAY_FILM_VIDEO_PACKAGES = setOf("org.videolan.vlc","com.mxtech.videoplayer.ad","com.mxtech.videoplayer.pro","com.inshot.player","com.kmplayer","com.bsplayer.bspandroid.free","com.netflix.mediaclient","com.amazon.avod.thirdpartyclient","com.disney.disneyplus","com.google.android.videos","com.plexapp.android","tv.twitch.android.app","com.nst.iptvsmarterstvbox")
-
-    private val CONTROLLED_PACKAGES = setOf(
-        "com.zhiliaoapp.musically", "com.zhiliaoapp.musically.go", "com.ss.android.ugc.trill.go", "com.tiktok.lite.go", "com.ss.android.ugc.trill",
-        "com.facebook.katana", "com.facebook.lite",
-        "com.instagram.android", "com.instagram.lite",
-        "org.telegram.messenger", "org.telegram.messenger.web", "org.thunderdog.challegram",
-        "com.google.android.youtube", "com.google.android.apps.youtube.music"
-    )
+  private val CONTROLLED_PACKAGES = setOf(
+      "com.zhiliaoapp.musically", "com.zhiliaoapp.musically.go",
+      "com.ss.android.ugc.trill.go", "com.tiktok.lite.go", "com.ss.android.ugc.trill",
+      "com.facebook.katana", "com.facebook.lite", "com.facebook.mlite", "com.facebook.orca",
+      "com.instagram.android", "com.instagram.lite", "com.instagram.barcelona",
+      "com.snapchat.android", "com.twitter.android", "com.twitter.android.lite",
+      "com.reddit.frontpage", "com.pinterest", "com.pinterest.twa",
+      "video.like", "video.like.lite", "com.kwai.bulldog", "sg.bigo.live", "sg.bigo.live.lite",
+      "org.telegram.messenger", "org.telegram.messenger.web", "org.thunderdog.challegram",
+      "org.telegram.plus", "tw.nekomimi.nekogram", "app.nicegram", "nekox.messenger",
+      "com.google.android.youtube", "com.google.android.apps.youtube.music",
+      "com.google.android.apps.youtube.kids", "com.google.android.apps.youtube.mango",
+      "app.revanced.android.youtube", "com.vanced.android.youtube", "org.schabi.newpipe"
+  )
 
     private val MEDIA_STUDY_BLOCKED = setOf(
         "com.spotify.music", "com.sec.android.app.music", "com.sec.android.app.videoplayer",
@@ -159,19 +165,32 @@ object NexoraRulesEngine {
     fun isControlledEntertainmentApp(context: Context, packageName: String): Boolean {
         val lower = packageName.lowercase()
         if (lower == "web.entertainment.browser") return true
-        if (CONTROLLED_PACKAGES.contains(packageName) ||
-            lower.contains("tiktok") ||
-            lower.contains("musically") ||
-            lower.contains("ugc.trill") ||
-            lower.contains("ugc.aweme")
-        ) return true
-        return try {
-            val info = context.packageManager.getApplicationInfo(packageName, 0)
-            info.category == ApplicationInfo.CATEGORY_GAME ||
-                info.category == ApplicationInfo.CATEGORY_VIDEO || (info.flags and ApplicationInfo.FLAG_IS_GAME) != 0
-        } catch (_: PackageManager.NameNotFoundException) {
-            false
-        }
+    val blockedKeywords = listOf(
+        "tiktok", "musically", "ugc.trill", "ugc.aweme",
+        "facebook", "fb.lite", "mlite", "instagram", "barcelona",
+        "snapchat", "twitter", "reddit", "pinterest",
+        "netflix", "twitch", "kwai", "likee", "bigo",
+        "youtube", "newpipe", "revanced", "vanced",
+        "telegram", "challegram", "nekogram", "nicegram"
+    )
+    if (CONTROLLED_PACKAGES.contains(packageName) || blockedKeywords.any { lower.contains(it) }) return true
+    return try {
+      val pm = context.packageManager
+      val info = pm.getApplicationInfo(packageName, 0)
+      val appLabel = pm.getApplicationLabel(info).toString().lowercase().trim()
+      val blockedLabels = listOf(
+          "tiktok", "tik tok", "facebook", "f lite", "fb lite", "messenger",
+          "instagram", "threads", "snapchat", "twitter", "reddit", "pinterest",
+          "youtube", "newpipe", "netflix", "twitch", "likee", "snackvideo", "bigo",
+          "telegram", "telegram x", "plus messenger", "nekogram", "nicegram"
+      )
+      if (blockedLabels.any { appLabel == it || appLabel.contains(it) }) return true
+      info.category == ApplicationInfo.CATEGORY_GAME ||
+          info.category == ApplicationInfo.CATEGORY_VIDEO ||
+          (info.flags and ApplicationInfo.FLAG_IS_GAME) != 0
+    } catch (_: PackageManager.NameNotFoundException) {
+      false
+    }
     }
 
     private var lastActivePkg: String = ""
