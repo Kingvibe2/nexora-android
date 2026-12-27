@@ -51,7 +51,7 @@ object NexoraSyncManager {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_URL, "") ?: ""
 
     fun getSecret(ctx: Context): String =
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_SECRET, "nexora-bdu-2026") ?: "nexora-bdu-2026"
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_SECRET, "") ?: ""
 
     fun getLastSync(ctx: Context): String =
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_LAST_SYNC, "Not configured") ?: "Not configured"

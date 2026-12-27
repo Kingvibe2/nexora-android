@@ -199,11 +199,11 @@ class MainActivity : AppCompatActivity() {
     private fun showSyncDialog() {
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(12), dp(20), dp(4)) }
         val urlInput = android.widget.EditText(this).apply {
-            hint = "https://onrender.com"
-            setText(NexoraSyncManager.getUrl(this@MainActivity).ifBlank { "https://nexora-bot-luvk.onrender.com" })
+            hint = ""
+            setText(NexoraSyncManager.getUrl(this@MainActivity).ifBlank { "" })
         }
         val secInput = android.widget.EditText(this).apply {
-            hint = "COMPANION_SECRET (default: nexora-bdu-2026)"
+            hint = "COMPANION_SECRET"
             setText(NexoraSyncManager.getSecret(this@MainActivity))
         }
         box.addView(urlInput)
