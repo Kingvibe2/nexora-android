@@ -11,11 +11,22 @@ android {
         applicationId = "com.nexora.companion"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "2.0"
     }
 
+    signingConfigs {
+        create("nexoraDebug") {
+            storeFile = file("nexora-debug.keystore")
+            storePassword = "nexora123"
+            keyAlias = "nexorakey"
+            keyPassword = "nexora123"
+        }
+    }
     buildTypes {
+        getByName("debug") {
+            signingConfig = signingConfigs.getByName("nexoraDebug")
+        }
         release {
             isMinifyEnabled = false
         }
