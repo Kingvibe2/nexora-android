@@ -1,6 +1,6 @@
 # Nexora — Student Productivity & Academic Ecosystem
 
-**Nexora** is a multi-platform productivity, focus enforcement, and academic management system designed for university students. It combines a native **Android Companion App** (built in Kotlin) with a **Python/Telegram Bot & Mini App Suite** (**Nexora Control Center** and **Nexora Academics & Exam Hall**) to keep study schedules, coursework, and digital habits synchronized.
+**Nexora** is a personal student productivity, focus enforcement, and academic management ecosystem built to support university coursework. It combines a native **Android Companion App** (built in Kotlin) with a **Python/Telegram Bot & Mini App Suite** (**Nexora Control Center** and **Nexora Academics & Exam Hall**) to keep study schedules, coursework, and digital habits synchronized.
 
 ---
 
